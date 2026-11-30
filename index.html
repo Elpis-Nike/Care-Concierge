@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#16324f">
-  <meta name="description" content="Care Concierge – a proactive, voice-first AI agent for seniors that acts within a digital Vollmacht. DFC #7 prototype.">
-  <title>Care Concierge</title>
+  <meta name="description" content="Pulse Care Concierge – a proactive, voice-first AI agent for seniors that acts within a digital Vollmacht. DFC #7 prototype.">
+  <title>Pulse Care Concierge</title>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/icon-192.png">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
@@ -15,7 +15,7 @@
   <div id="stage">
     <div id="phone">
       <header class="topbar">
-        <div class="brand"><span class="logo">CC</span><span>Care Concierge</span></div>
+        <div class="brand"><span class="logo">P</span><span>Pulse Care Concierge</span></div>
         <div class="ai-badge" title="Disclosure: this is an AI system (EU AI Act Art. 50)">🤖 AI assistant</div>
       </header>
       <div id="caption" role="status" aria-live="polite"></div>
@@ -50,6 +50,24 @@
           <button class="btn" data-act="day">+1 day</button>
           <button class="btn btn-primary" data-act="next">⏭ Next event</button>
         </div>
+        <h4>Elizabeth's day (user journey)</h4>
+        <div class="grid">
+          <button class="btn btn-primary" data-act="call-landline">☎ 1. Call Pulse</button>
+          <button class="btn" data-act="open-dash">🏥 Open clinic dashboard</button>
+          <button class="btn" data-act="missed-bus">🚌 2. Missed the bus</button>
+          <button class="btn" data-act="trigger" data-type="report">🩺 3. Physician report</button>
+          <button class="btn" data-act="trigger" data-type="refill">💊 4. Day 27: refill check</button>
+          <button class="btn" data-act="hang-up">Hang up</button>
+        </div>
+        <ol class="small">
+          <li><b>Open clinic dashboard</b> next to the app (same browser).</li>
+          <li><b>☎ Call Pulse</b> → name + daughter's name → <i>"I don't feel very well…"</i> → pick <i>Thursday</i> (tick "noisy line" to see the read-back) → <b>approve with 1 click on the dashboard</b> → door-to-door ride → reminders.</li>
+          <li>Open the <b>Anna</b> tab: live call, timeline, every step logged.</li>
+          <li><b>🚌 Missed the bus</b>: feature phone call; the dashboard gets the new arrival time.</li>
+          <li><b>🩺 Physician report</b> (or post it from the dashboard): Pulse calls about 6 support programmes and drafts the home-care application → Anna approves (consent 1 of 2) → Elizabeth says yes (2 of 2).</li>
+          <li><b>💊 Day 27</b>: Pulse asks before ordering; the dashboard approves the e-prescription.</li>
+          <li>Say <i>"I have chest pain"</i>: no booking – 112 and Anna alerted.</li>
+        </ol>
         <h4>Make something happen</h4>
         <div class="grid">
           <button class="btn" data-act="trigger" data-type="referral">📨 Referral letter arrives</button>
@@ -65,14 +83,14 @@
           <button class="btn" data-act="trigger" data-type="procedure">🩸 Procedure tomorrow</button>
           <button class="btn" data-act="trigger" data-type="apptday">📅 Live through next appointment</button>
         </div>
-        <h4>Story to show the jury</h4>
+        <h4>More behaviours (app channel)</h4>
         <ol class="small">
           <li><b>⏭ Next event</b> – the referral arrives; the agent books the cardiologist and a car on its own (🟡) and tells Anna.</li>
           <li>Open <b>Log → Why?</b> – see the reason, the rule check and the AI-to-AI call transcript.</li>
-          <li>Say <i>"undo"</i> or press <b>STOP</b> – Margaret stays in charge.</li>
+          <li>Say <i>"undo"</i> or press <b>STOP</b> – Elizabeth stays in charge.</li>
           <li><b>💊 Treatment letter</b> – the Document Assistant drafts forms and waits for a 🔴 OK.</li>
           <li><b>Settings</b> – switch off "Book rides" and run it again: the rule engine blocks it.</li>
-          <li><b>💊 Tablets due now</b> → say <i>"taken"</i>. Then <b>⏰ Missed dose</b>: Anna is told, Peter is not (Margaret's choice). Say <i>"can I take two?"</i> – the agent refuses to change a dose and offers to ask the doctor.</li>
+          <li><b>💊 Tablets due now</b> → say <i>"taken"</i>. Then <b>⏰ Missed dose</b>: Anna is told, Peter is not (Elizabeth's choice). Say <i>"can I take two?"</i> – the agent refuses to change a dose and offers to ask the doctor.</li>
           <li><b>📅 Live through next appointment</b> – contacts get before / during / after messages; open <b>Health</b> to see the new report in the ePA.</li>
           <li>Say <i>"which cardiologists are there?"</i>, then <i>"book Dr. Hoffmann"</i> – free choice of doctor.</li>
         </ol>
@@ -89,6 +107,8 @@
   <script src="js/agent.js"></script>
   <script src="js/health.js"></script>
   <script src="js/brain.js"></script>
+  <script src="js/journey.js"></script>
+  <script src="js/link.js"></script>
   <script src="js/proactive.js"></script>
   <script src="js/voice.js"></script>
   <script src="js/ui.js"></script>
