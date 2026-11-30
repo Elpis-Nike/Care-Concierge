@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#16324f">
+  <meta name="description" content="Pulse for practices – the clinic dashboard of the Pulse Care Concierge (DFC #7 prototype, fictional data).">
+  <title>Pulse for Practices</title>
+  <link rel="icon" href="icons/icon-192.png">
+  <link rel="stylesheet" href="css/dashboard.css">
+</head>
+<body>
+  <header class="top">
+    <div class="brand"><span class="logo">P</span><div><b>Pulse for practices</b><span>Dr. Schneider Practice · Erfurt</span></div></div>
+    <div class="link-status" id="link-status"><span class="dot"></span><span id="link-text">Waiting for the Pulse app…</span></div>
+    <div class="top-actions">
+      <button class="btn" data-act="simulate">▶ Simulate patient requests</button>
+      <button class="btn ghost" data-act="reset">Reset</button>
+    </div>
+  </header>
+
+  <p class="banner" role="note">🔒 <b>Data minimisation:</b> you only see what patients agreed to share in their Pulse consent checklist. Travel and transport details are never shown unless medical transport is needed. Every record you open is logged. <span class="muted">All data is fictional.</span></p>
+
+  <section class="kpis" id="kpis" aria-label="Key figures"></section>
+
+  <main class="grid">
+    <section class="panel" aria-labelledby="h-req">
+      <h2 id="h-req">Incoming requests <span class="count" id="req-count"></span></h2>
+      <p class="hint">Structured requests from Pulse – not long phone calls. Approve with one click; the patient hears the confirmation immediately.</p>
+      <div id="requests"></div>
+      <h2>Prescription requests</h2>
+      <div id="rx"></div>
+    </section>
+
+    <section class="panel" aria-labelledby="h-cal">
+      <div class="panel-head"><h2 id="h-cal">Calendar</h2>
+        <div class="weeknav"><button class="btn ghost small" data-act="week" data-d="-1" aria-label="Previous week">‹</button><span id="week-label"></span><button class="btn ghost small" data-act="week" data-d="1" aria-label="Next week">›</button></div></div>
+      <div class="legend"><span class="sw booked"></span>Booked <span class="sw proposed"></span>Pulse proposal (pending) <span class="sw approved"></span>Approved via Pulse</div>
+      <div id="calendar" class="calendar"></div>
+      <h2>Arrivals &amp; delays</h2>
+      <ul id="arrivals" class="arrivals"></ul>
+    </section>
+
+    <section class="panel" aria-labelledby="h-pat">
+      <h2 id="h-pat">Patient record (consented view)</h2>
+      <div id="patient"></div>
+      <h2>Post a clinical update</h2>
+      <p class="hint">Goes into the patient's ePA. Pulse then explains possible <b>administrative</b> support to the patient – never medical advice.</p>
+      <label class="field"><span>Report for <b id="report-name">Elizabeth Krüger</b></span>
+        <textarea id="report-text" rows="3">Chemotherapy intensified: additional medication and more frequent monitoring. Additional care needs at home likely.</textarea></label>
+      <button class="btn primary wide" data-act="report">Post updated report to Pulse</button>
+      <h2>Access log</h2>
+      <ul id="access" class="access"></ul>
+    </section>
+  </main>
+
+  <section class="panel chart-panel" aria-labelledby="h-demand">
+    <div class="panel-head"><h2 id="h-demand">Demand planning – Pulse requests per day <span class="tag">simulated</span></h2>
+      <button class="btn ghost small" data-act="table" aria-pressed="false" id="table-btn">Show table</button></div>
+    <p class="hint">Requests arrive structured and early, so the practice can plan staff and slots instead of reacting to a full phone line.</p>
+    <div id="chart" class="chart"></div>
+    <div id="chart-table" class="chart-table" hidden></div>
+  </section>
+
+  <div id="toast" role="status" aria-live="polite"></div>
+  <div id="tip" class="tip" role="tooltip"></div>
+
+  <script src="js/link.js"></script>
+  <script src="js/dashboard.js"></script>
+</body>
+</html>
