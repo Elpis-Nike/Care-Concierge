@@ -1,5 +1,5 @@
 // Offline support: cache the app shell so the demo works without internet at the pitch.
-var CACHE = 'pulse-care-concierge-v4';
+var CACHE = 'pulse-care-concierge-v5';
 var FILES = [
   './', './index.html', './dashboard.html', './demo.html', './manifest.webmanifest', './css/app.css', './css/dashboard.css',
   './js/core.js', './js/world.js', './js/services.js', './js/policy.js', './js/agent.js', './js/health.js',
