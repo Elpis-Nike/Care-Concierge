@@ -78,7 +78,7 @@ Without the app open, the dashboard's **▶ Simulate patient requests** button f
 
 ---
 
-## Run it on your Samsung S24 Ultra
+## Run it on an Android phone
 
 The app needs an **https** web address on the phone, because the microphone and "install as app" only work on secure pages. GitHub Pages provides one for free. Setup takes about 10 minutes, once.
 
@@ -96,7 +96,7 @@ The app needs an **https** web address on the phone, because the microphone and 
 7. Wait 1–2 minutes and reload the page. Your address appears at the top, for example **`https://YOUR-USERNAME.github.io/care-concierge/`**.
 
 ### 2. Open and install it on the phone
-1. On the S24 Ultra, open **Chrome**. Samsung Internet also works, but Chrome is best for voice.
+1. On the phone, open **Chrome**. Samsung Internet also works, but Chrome is best for voice.
 2. Type the address from step 7.
 3. The app opens. Tap **Next** through the welcome screens.
 4. Tap **"Tap and speak"**. When Chrome asks for the microphone, tap **Allow**.
@@ -112,7 +112,7 @@ The app needs an **https** web address on the phone, because the microphone and 
 ### 4. Updating the app later
 1. On GitHub, open the repository → **Add file → Upload files**.
 2. Drag in the changed files and click **Commit changes**.
-3. Wait a minute. On the phone, open the app twice: the first time it loads the new version in the background, and the second time shows it. The version number in `sw.js` (`pulse-care-concierge-v3`) tells the phone that something changed.
+3. Wait a minute. On the phone, open the app twice: the first time it loads the new version in the background, and the second time shows it. The version number in `sw.js` (`pulse-care-concierge-v4`) tells the phone that something changed.
 
 ### If something doesn't work
 | Problem | Fix |
