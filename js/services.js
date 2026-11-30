@@ -5,19 +5,19 @@
 
   CC.practices = {
     gp: {
-      id: 'gp', name: 'GP practice Dr. Schneider', label: 'GP', specialty: 'gp', doctors: ['Dr. Schneider'],
+      id: 'gp', name: 'Dr. Schneider\'s clinic (GP)', label: 'GP', specialty: 'gp', doctors: ['Dr. Schneider'],
       area: 'Erfurt-Andreasvorstadt', distanceKm: 1.2, ai: null, channel: '116117 booking interface'
     },
     cardio: {
       id: 'cardio', name: 'Herzzentrum Erfurt-Mitte', label: 'Cardiologist', specialty: 'cardiology', doctors: ['Dr. Becker', 'Dr. Nowak'],
-      area: 'Erfurt-Altstadt', distanceKm: 6.5, ai: 'Clara (the practice\'s AI receptionist)', channel: 'Practice phone line (AI receptionist)'
+      area: 'Erfurt-Altstadt', distanceKm: 6.5, ai: 'Clara (the clinic\'s AI receptionist)', channel: 'Clinic phone line (AI receptionist)'
     },
     cardio2: {
       id: 'cardio2', name: 'Kardiologie am Domplatz', label: 'Cardiologist', specialty: 'cardiology', doctors: ['Dr. Hoffmann'],
       area: 'Erfurt-Andreasvorstadt', distanceKm: 3.4, ai: null, channel: '116117 booking interface'
     },
     eye: {
-      id: 'eye', name: 'Eye practice am Anger', label: 'Eye doctor', specialty: 'ophthalmology', doctors: ['Dr. Kaya'],
+      id: 'eye', name: 'Eye clinic am Anger', label: 'Eye doctor', specialty: 'ophthalmology', doctors: ['Dr. Kaya'],
       area: 'Erfurt-Altstadt', distanceKm: 5.8, ai: null, channel: '116117 booking interface'
     },
     onco: {
@@ -112,11 +112,11 @@
       if (practice.ai) {
         transcript = [
           ['Concierge', 'Hello, this is the Pulse Care Concierge, an AI assistant calling on behalf of Elizabeth Krüger, with her written authorisation (digital Vollmacht ' + world.vollmacht.id + '). I would like to book a cardiology appointment.'],
-          ['Clara (practice AI)', 'Hello. I am Clara, the practice\'s AI assistant. Please give me the patient\'s date of birth, insurer and referral.'],
+          ['Clara (clinic AI)', 'Hello. I am Clara, the clinic\'s AI assistant. Please give me the patient\'s date of birth, insurer and referral.'],
           ['Concierge', 'Date of birth ' + world.senior.born + ', ' + world.senior.insurer + ', referral number ' + (details.referralNo || 'n/a') + ' from Dr. Schneider.'],
-          ['Clara (practice AI)', 'Thank you. Can you also send her full medication list and previous diagnoses?'],
+          ['Clara (clinic AI)', 'Thank you. Can you also send her full medication list and previous diagnoses?'],
           ['Concierge', 'I can only share medical details with Mrs Krüger\'s explicit approval. The referral states the reason for the visit. She can bring her medication plan to the appointment.'],
-          ['Clara (practice AI)', 'Understood. I have booked ' + CC.fmt.spoken(time) + '. Please arrive 15 minutes early.'],
+          ['Clara (clinic AI)', 'Understood. I have booked ' + CC.fmt.spoken(time) + '. Please arrive 15 minutes early.'],
           ['Concierge', 'Confirmed. Please send the confirmation to Mrs Krüger by letter or SMS as well. Goodbye.']
         ];
       }
