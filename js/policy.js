@@ -23,7 +23,9 @@
     request_prescription:   { label: 'Ask the practice for a repeat prescription', level: 'yellow', perm: 'request_prescription' },
     read_health_record:     { label: 'Read the health record (ePA) for this task', level: 'green', perm: 'read_health_record' },
     message_practice:       { label: 'Send a question to the practice', level: 'yellow', perm: 'message_practice' },
-    // Deliberately NOT defined: changing a dose, diagnosing, triaging. Unknown actions are always denied.
+    // Deliberately NOT defined: changing a dose, diagnosing. Unknown actions are always denied.
+    // The "safety screening" at the start of a call is NOT a medical triage: it only looks for red-flag words
+    // (chest pain, unconscious, suicidal thoughts …) and routes to 112 / TelefonSeelsorge and a human.
     safety_escalation:      { label: 'Safety: offer help, alert contact', level: 'safety', perm: null, always: true }
   };
 
@@ -55,14 +57,20 @@
       // Safety actions always run (never blocked by STOP or settings).
       if (def.always) return { allowed: true, level: 'safety', mode: 'act', reason: 'Safety protocol agreed at onboarding.' };
 
-      if (world.paused) return deny('Paused – Margaret said STOP. Nothing happens until she says "continue".');
-      if (!world.consent.senior) return deny('Margaret has not given consent.');
+      if (world.paused) return deny('Paused – Elizabeth said STOP. Nothing happens until she says "continue".');
+      if (!world.consent.senior) return deny('Elizabeth has not given consent.');
+      if (ctx.proactive && world.consent.proactive === false) {
+        return deny('Elizabeth switched off proactive help in her consent checklist – Pulse only acts when she asks.');
+      }
+      if (!ctx.proactive && ctx.requestedBy && world.consent.reactive === false && def.level !== 'green') {
+        return deny('Elizabeth switched off "act on my requests" in her consent checklist.');
+      }
       if (world.now > v.validUntil) return deny('The digital Vollmacht has expired.');
       if (def.perm && v.permissions[def.perm] === false) {
-        return deny('Not covered by Margaret\'s digital Vollmacht ("' + CC.PERMISSION_LABELS[def.perm] + '" is switched off).');
+        return deny('Not covered by Elizabeth\'s digital Vollmacht ("' + CC.PERMISSION_LABELS[def.perm] + '" is switched off).');
       }
       if (type === 'read_health_record' && !(world.epa && world.epa.consent)) {
-        return deny('Margaret has not allowed access to her health record (ePA). She can switch it on under Health.');
+        return deny('Elizabeth has not allowed access to her health record (ePA). She can switch it on under Health.');
       }
       if (type === 'notify_relative' && (!world.consent.relative || v.relativeRole === 'none')) {
         return deny('Anna has no oversight role (no consent or switched off).');
@@ -76,13 +84,19 @@
         reasons.push('It costs ' + CC.fmt.euro(ctx.cost) + ', above the €' + v.costLimit + ' limit in the Vollmacht.');
       }
 
-      // Duty of loyalty: the agent works for Margaret. If Anna asks for something that
-      // changes Margaret's plans, Margaret herself has to agree.
+      // Duty of loyalty: the agent works for Elizabeth. If Anna asks for something that
+      // changes Elizabeth's plans, Elizabeth herself has to agree.
       var approver = v.relativeRole === 'approve' ? 'either' : 'senior';
       if (ctx.requestedBy === 'relative' && level !== 'green') {
         level = 'red';
         approver = 'senior';
-        reasons.push('Requested by Anna – Margaret must agree herself (the agent works for Margaret).');
+        reasons.push('Requested by Anna – Elizabeth must agree herself (the agent works for Elizabeth).');
+      }
+      // Dual-consent safeguard: sending an application needs Anna's review FIRST and then Elizabeth's own yes.
+      // Neither can approve it alone (like two-factor authentication, but understandable).
+      if (type === 'submit_application' && v.relativeRole === 'approve' && world.consent.relative) {
+        approver = 'both';
+        reasons.push('Dual consent: Anna reviews first, then Elizabeth decides herself.');
       }
 
       return {
