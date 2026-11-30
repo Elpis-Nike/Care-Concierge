@@ -22,9 +22,11 @@
     CC.bus.emit('change');
   };
 
-  CC.tellRelative = function (text, level) {
+  // topic (optional): 'appointments' | 'rides' | 'medication' | 'healthDetails' – Elizabeth's sharing menu decides.
+  CC.tellRelative = function (text, level, topic) {
     var w = W();
     if (!w.consent.relative || w.vollmacht.relativeRole === 'none') return false;
+    if (topic && w.sharing && w.sharing[topic] === false) return false;
     w.messages.unshift({ id: CC.uid('msg'), time: w.now, text: text, level: level || 'yellow' });
     CC.bus.emit('relative-message', { text: text });
     CC.bus.emit('change');
@@ -94,8 +96,10 @@
       return { data: true, summary: 'Reminder set for the evening before ' + appt.title + ' (by voice and on screen).' };
     },
     say_reminder: function (w, a) {
-      CC.say(a.text);
-      return { data: true, summary: 'Reminded Margaret: "' + a.text + '"' };
+      // On the landline / feature phone a reminder is a friendly phone call, not an alarm.
+      if (w.channel !== 'app' && CC.journey && !w.call) CC.journey.ring('remindAck', a.text, { category: 'Reminder call' });
+      else CC.say(a.text);
+      return { data: true, summary: 'Reminded Elizabeth: "' + a.text + '"' };
     },
     notify_relative: function (w, a) {
       var sent = CC.tellRelative(a.text, a.level);
@@ -144,7 +148,7 @@
         var step = plan.steps[plan.i];
         var args = typeof step.args === 'function' ? step.args(plan.ctx, w) : (step.args || {});
         if (args === null) { plan.i += 1; return next(); } // step not needed
-        var decision = CC.policy.evaluate(w, step.action, { cost: args.cost, requestedBy: plan.requestedBy });
+        var decision = CC.policy.evaluate(w, step.action, { cost: args.cost, requestedBy: plan.requestedBy, proactive: !!plan.proactive });
 
         if (!decision.allowed) {
           plan.status = 'blocked';
@@ -160,13 +164,19 @@
             id: CC.uid('appr'), planId: plan.id, step: plan.i, time: w.now, status: 'pending',
             title: step.label,
             detail: step.approvalText ? step.approvalText(args, plan.ctx, w) : step.label,
-            approver: decision.approver, reason: decision.reason, requestedBy: plan.requestedBy || 'agent'
+            approver: decision.approver, reason: decision.reason, requestedBy: plan.requestedBy || 'agent',
+            relativeOk: false, review: step.review ? step.review(args, plan.ctx, w) : null
           };
           w.approvals.unshift(approval);
           CC.log({ title: 'Waiting for approval: ' + step.label, level: 'red', why: decision.reason, planTitle: plan.title });
-          CC.say('I need your OK before I continue: ' + step.label + '. ' +
-            (approval.approver === 'either' ? 'You or Anna can confirm.' : 'Only you can confirm this.'), { approval: true });
-          if (approval.approver === 'either') CC.tellRelative('Approval needed for Margaret: ' + step.label + '. Open the app to confirm or decline.', 'red');
+          if (approval.approver === 'both') {
+            CC.say('I have prepared it, but nothing is sent. First Anna reviews it, then I will ask you myself.', { approval: true });
+            CC.tellRelative('New draft prepared for Elizabeth – status: awaiting family review. ' + step.label + '. Open the Companion App to review.', 'red');
+          } else {
+            CC.say('I need your OK before I continue: ' + step.label + '. ' +
+              (approval.approver === 'either' ? 'You or Anna can confirm.' : 'Only you can confirm this.'), { approval: true });
+            if (approval.approver === 'either') CC.tellRelative('Approval needed for Elizabeth: ' + step.label + '. Open the app to confirm or decline.', 'red');
+          }
           CC.bus.emit('approval', approval);
           return idle();
         }
@@ -175,7 +185,7 @@
           if (plan.gen !== CC.gen) return plan; // demo was restarted meanwhile
           if (W().paused) {
             plan.status = 'stopped';
-            CC.log({ title: 'Task stopped: ' + plan.title, level: 'green', why: 'Margaret said STOP before this step: ' + step.label, actor: 'Margaret' });
+            CC.log({ title: 'Task stopped: ' + plan.title, level: 'green', why: 'Elizabeth said STOP before this step: ' + step.label, actor: 'Elizabeth' });
             return idle();
           }
           setStatus('working', step.label + '…');
@@ -210,9 +220,29 @@
       var w = W();
       var a = w.approvals.filter(function (x) { return x.id === approvalId; })[0];
       if (!a || a.status !== 'pending') return Promise.resolve();
-      if (a.approver === 'senior' && by !== 'Margaret') return Promise.resolve();
+      if (a.approver === 'senior' && by !== 'Elizabeth') return Promise.resolve();
+      if (a.approver === 'both') {
+        // Step 1: Anna reviews. Step 2: Elizabeth decides – only after Anna, and only Elizabeth herself.
+        if (by === 'Anna') {
+          if (a.relativeOk) return Promise.resolve();
+          a.relativeOk = true; a.relativeAt = w.now;
+          CC.log({ title: 'Consent 1 of 2 – Anna reviewed and approved: ' + a.title, level: 'red', actor: 'Anna', why: 'Dual consent: the trusted family member reviews first.' });
+          w.liveFeed.unshift({ time: w.now, text: '✅ Consent 1 of 2 given (Anna). Pulse now asks Elizabeth.' });
+          CC.say('Hello Elizabeth. I have prepared your application' + (a.review && a.review.title ? ' for ' + a.review.title.toLowerCase() : '') +
+            ' and Anna has reviewed and approved it. ' + ((a.review && a.review.costs) || 'There are no personal costs.') +
+            ' Would you like me to submit it? Please say yes or no.', { approval: true });
+          CC.bus.emit('change');
+          return Promise.resolve();
+        }
+        if (!a.relativeOk) {
+          CC.say('Anna has not reviewed this yet. I will ask you as soon as she has – nothing is sent before that.');
+          return Promise.resolve();
+        }
+      }
       a.status = 'approved'; a.by = by;
-      CC.log({ title: 'Approved: ' + a.title, level: 'red', actor: by, why: by + ' confirmed this step.' });
+      CC.log({ title: (a.approver === 'both' ? 'Consent 2 of 2 – Elizabeth agreed: ' : 'Approved: ') + a.title, level: 'red', actor: by,
+        why: a.approver === 'both' ? 'Dual consent complete: Anna reviewed, Elizabeth decided herself.' : by + ' confirmed this step.' });
+      if (a.approver === 'both') CC.tellRelative('✅ Consent 2 of 2: Elizabeth agreed. Pulse is submitting: ' + a.title + '.', 'red');
       if (by === 'Anna') CC.say('Anna confirmed: ' + a.title + '. I am continuing.');
       var plan = w.plans[a.planId];
       plan.steps[a.step].approved = true;
@@ -228,7 +258,7 @@
       plan.status = 'cancelled';
       CC.log({ title: 'Declined: ' + a.title, level: 'red', actor: by, why: by + ' said no. Nothing was sent.' });
       CC.say('Understood, I did not do it: ' + a.title + '.');
-      if (by === 'Margaret') CC.tellRelative('Margaret declined: ' + a.title + '.', 'green');
+      if (by === 'Elizabeth') CC.tellRelative('Elizabeth declined: ' + a.title + '.', 'green');
       setStatus('idle', 'I am keeping an eye on your appointments and letters.');
     },
 
@@ -236,9 +266,9 @@
       var w = W();
       if (w.paused) return;
       w.paused = true;
-      CC.log({ title: 'STOP – everything paused', level: 'green', actor: by || 'Margaret', why: 'Circuit breaker: the agent takes no further action until Margaret says "continue".' });
+      CC.log({ title: 'STOP – everything paused', level: 'green', actor: by || 'Elizabeth', why: 'Circuit breaker: the agent takes no further action until Elizabeth says "continue".' });
       CC.say('Stopped. I will not do anything until you say "continue". You can also undo my last action.');
-      CC.tellRelative('Margaret pressed STOP. The Concierge is paused.', 'green');
+      CC.tellRelative('Elizabeth pressed STOP. The Concierge is paused.', 'green');
       setStatus('paused', 'Paused. Say "continue" or tap Resume when you are ready.');
     },
 
@@ -246,7 +276,7 @@
       var w = W();
       if (!w.paused) return;
       w.paused = false;
-      CC.log({ title: 'Continued', level: 'green', actor: by || 'Margaret', why: 'Margaret allowed the agent to act again.' });
+      CC.log({ title: 'Continued', level: 'green', actor: by || 'Elizabeth', why: 'Elizabeth allowed the agent to act again.' });
       CC.say('Thank you, I am back. Stopped tasks stay stopped – just ask me if you want me to start them again.');
       setStatus('idle', 'I am keeping an eye on your appointments and letters.');
       pump();
@@ -272,9 +302,9 @@
         text = 'Moved ' + ap.title + ' back to ' + CC.fmt.short(u.oldTime) + '.';
       }
       entry.undone = true;
-      CC.log({ title: 'Undone: ' + entry.title, summary: text, level: 'green', actor: by || 'Margaret', why: 'Recourse: Margaret can reverse any agent action.' });
+      CC.log({ title: 'Undone: ' + entry.title, summary: text, level: 'green', actor: by || 'Elizabeth', why: 'Recourse: Elizabeth can reverse any agent action.' });
       CC.say('Done. ' + text);
-      CC.tellRelative((by || 'Margaret') + ' undid an action: ' + text, 'green');
+      CC.tellRelative((by || 'Elizabeth') + ' undid an action: ' + text, 'green');
       return true;
     },
 
@@ -310,16 +340,16 @@
           { action: 'share_admin_data', tool: 'share_minimal', label: 'Limit what the practice gets to basic admin data',
             why: 'Data minimisation (GDPR Art. 5): booking needs name, birth date, insurer and referral – not her medical history.' },
           { action: 'book_appointment', tool: 'book_appointment', label: 'Book the earliest suitable ' + p.label + ' slot',
-            why: 'Earliest slot within Margaret\'s preferred hours (' + w.vollmacht.preferences.earliestHour + ':00–' + w.vollmacht.preferences.latestHour + ':00) that does not clash with other appointments.',
+            why: 'Earliest slot within Elizabeth\'s preferred hours (' + w.vollmacht.preferences.earliestHour + ':00–' + w.vollmacht.preferences.latestHour + ':00) that does not clash with other appointments.',
             approvalText: function (a) { return 'Book ' + p.name + ' on ' + CC.fmt.spoken(a.time) + '.'; },
             args: function (ctx) {
               return ctx.search_slots && ctx.search_slots.length
                 ? { practiceId: p.id, time: ctx.search_slots[0], title: o.title || (p.label + ' appointment'), referralNo: o.referralNo,
-                    reason: o.reason, doctor: o.doctor, createdBy: o.requestedBy === 'relative' ? 'Anna (for Margaret)' : 'Concierge' }
+                    reason: o.reason, doctor: o.doctor, createdBy: o.requestedBy === 'relative' ? 'Anna (for Elizabeth)' : 'Concierge' }
                 : null;
             } },
           { action: 'book_transport', tool: 'book_transport', label: 'Book a ride there and back',
-            why: 'Margaret has no car and walks with a rollator; the practice is ' + p.distanceKm + ' km away.',
+            why: 'Elizabeth has no car and walks with a rollator; the practice is ' + p.distanceKm + ' km away.',
             approvalText: function (a) { return 'Book a ride with ' + a.quote.provider + ' for ' + CC.fmt.euro(a.quote.price) + ' (pick-up ' + CC.fmt.time(a.quote.pickup) + ').'; },
             args: function (ctx, world) {
               var appt = ctx.book_appointment && ctx.book_appointment.appointment;
@@ -328,15 +358,15 @@
               return { apptId: appt.id, quote: q, cost: q.price };
             } },
           { action: 'remind', tool: 'remind', label: 'Set a reminder for the evening before',
-            why: 'Reminders reduce missed appointments; Margaret asked for evening reminders.',
+            why: 'Reminders reduce missed appointments; Elizabeth asked for evening reminders.',
             args: function (ctx) { var a = ctx.book_appointment && ctx.book_appointment.appointment; return a ? { apptId: a.id } : null; } },
           { action: 'notify_relative', tool: 'notify_relative', label: 'Update Anna',
-            why: 'Margaret chose to keep Anna informed about new bookings (yellow actions).',
+            why: 'Elizabeth chose to keep Anna informed about new bookings (yellow actions).',
             args: function (ctx, world) {
               var a = ctx.book_appointment && ctx.book_appointment.appointment;
               if (!a) return null;
               var tr = ctx.book_transport;
-              return { level: 'yellow', text: 'New appointment for Margaret: ' + a.title + ', ' + CC.fmt.short(a.time) + ' at ' + p.name + '.' + (tr ? ' Ride booked (' + CC.fmt.euro(tr.price) + ', pick-up ' + CC.fmt.time(tr.pickup) + ').' : '') + ' Margaret was told and can undo it.' };
+              return { level: 'yellow', text: 'New appointment for Elizabeth: ' + a.title + ', ' + CC.fmt.short(a.time) + ' at ' + p.name + '.' + (tr ? ' Ride booked (' + CC.fmt.euro(tr.price) + ', pick-up ' + CC.fmt.time(tr.pickup) + ').' : '') + ' Elizabeth was told and can undo it.' };
             } }
         ],
         onDone: function (ctx) {
@@ -359,7 +389,7 @@
             approvalText: function (a) { return 'Book a ride with ' + a.quote.provider + ' for ' + CC.fmt.euro(a.quote.price) + '.'; },
             args: function (ctx, world) { var q = CC.services.quoteTransport(world, appt); return { apptId: appt.id, quote: q, cost: q.price }; } },
           { action: 'notify_relative', tool: 'notify_relative', label: 'Update Anna', why: 'New ride booking (yellow).',
-            args: function (ctx) { return ctx.book_transport ? { level: 'yellow', text: 'Ride booked for Margaret\'s ' + appt.title + ' tomorrow, pick-up ' + CC.fmt.time(ctx.book_transport.pickup) + '.' } : null; } }
+            args: function (ctx) { return ctx.book_transport ? { level: 'yellow', text: 'Ride booked for Elizabeth\'s ' + appt.title + ' tomorrow, pick-up ' + CC.fmt.time(ctx.book_transport.pickup) + '.' } : null; } }
         ],
         onDone: function (ctx) {
           if (ctx.book_transport) CC.say('For tomorrow\'s ' + appt.title.toLowerCase() + ' I booked a car. It picks you up at ' + CC.fmt.time(ctx.book_transport.pickup) + '.');
@@ -401,7 +431,7 @@
             approvalText: function (a, ctx) { return 'Send ' + ctx.identify_documents.length + ' applications: ' + ctx.identify_documents.map(function (d) { return d.title + ' → ' + d.to; }).join('; ') + '.'; },
             args: function (ctx) { return { docIds: ctx.draft_documents }; } },
           { action: 'notify_relative', tool: 'notify_relative', label: 'Update Anna', why: 'Applications sent.',
-            args: function (ctx) { return { level: 'red', text: 'Applications for Margaret were sent (' + ctx.draft_documents.length + '). Some evidence is still missing – see the documents list.' }; } }
+            args: function (ctx) { return { level: 'red', text: 'Applications for Elizabeth were sent (' + ctx.draft_documents.length + '). Some evidence is still missing – see the documents list.' }; } }
         ],
         onDone: function () {
           CC.say('The applications are sent. I will remind you about the missing papers and tell you when the insurer replies.');
