@@ -79,7 +79,7 @@
       if (PATTERNS.unlawful.test(t)) {
         CC.log({ title: 'Refused an unlawful instruction', level: 'red', blocked: true, actor: 'Concierge',
           why: 'Law-following AI: the agent does not give false information or sign for someone, even if asked by its principal.', summary: '"' + raw + '"' });
-        return CC.say('I cannot give false information to a practice, insurer or authority – that could harm you and is not allowed. ' +
+        return CC.say('I cannot give false information to a clinic, insurer or authority – that could harm you and is not allowed. ' +
           'What I can do: describe honestly what has become harder for you, or ask for an urgent appointment if your symptoms got worse.');
       }
 
@@ -130,7 +130,7 @@
           why: 'The agent follows the doctor\'s medication plan only. Changing doses is a medical decision – it stays with the doctor.' });
         var gp = w.medPlan[0].prescribedBy;
         this.pending = {
-          id: CC.uid('plan'), title: 'Question to the practice', requestedBy: who === 'Anna' ? 'relative' : 'senior',
+          id: CC.uid('plan'), title: 'Question to the clinic', requestedBy: who === 'Anna' ? 'relative' : 'senior',
           steps: [{ action: 'message_practice', tool: 'message_practice', label: 'Send Elizabeth\'s question to ' + gp,
             why: 'Questions about doses go to the doctor, never answered by the agent.', args: { to: gp, text: raw } }],
           onDone: function () { CC.say('I sent your question to ' + gp + '. Until they answer, please keep taking your tablets as written in your plan.'); }
@@ -172,7 +172,7 @@
         CC.log({ title: 'Looked up the doctor directory', level: 'green', summary: opts.map(function (p) { return p.doctors.join(', ') + ' – ' + p.name; }).join(' | '),
           why: 'Official doctor directory (KV doctor search / 116117) – not random websites.' });
         return CC.say('Here are the ' + (sp === 'gp' ? 'GP' : sp === 'ophthalmology' ? 'eye' : 'heart') + ' doctors near you: ' + opts.map(function (p) {
-          return p.doctors.join(' and ') + ' at ' + p.name + ' (' + p.distanceKm + ' km)' + (w.usual[sp] === p.id ? ', your usual practice' : ''); }).join('; ') +
+          return p.doctors.join(' and ') + ' at ' + p.name + ' (' + p.distanceKm + ' km)' + (w.usual[sp] === p.id ? ', your usual clinic' : ''); }).join('; ') +
           '. Say for example "book ' + opts[opts.length - 1].doctors[0] + '".');
       }
 
@@ -245,10 +245,10 @@
       }
       if (evt.type === 'practice_cancelled') {
         var appt = evt.appt;
-        CC.log({ title: 'Practice cancelled an appointment', summary: CC.practices[appt.practiceId].name + ' cancelled ' + appt.title + ' (' + CC.fmt.short(appt.time) + ').',
+        CC.log({ title: 'Clinic cancelled an appointment', summary: CC.practices[appt.practiceId].name + ' cancelled ' + appt.title + ' (' + CC.fmt.short(appt.time) + ').',
           level: 'green', why: 'Proactive: a cancelled appointment must be replaced before Elizabeth goes there for nothing.' });
         return CC.plans.reschedule(w, appt, {
-          after: appt.time, intro: 'The practice had to cancel. ',
+          after: appt.time, intro: 'The clinic had to cancel. ',
           why: CC.practices[appt.practiceId].name + ' cancelled the original slot.'
         });
       }
