@@ -1,4 +1,4 @@
-// Pulse for practices – the clinic dashboard. Receives structured requests from the Pulse app over the
+// Pulse Doctor's Dashboard – the clinic dashboard. Receives structured requests from the Pulse app over the
 // live link (js/link.js), lets staff approve with one click, shows arrivals/delays, the consented patient
 // view, prescription requests and a demand chart. All data is fictional.
 (function () {
@@ -57,7 +57,7 @@
       toast('New Pulse request: ' + d.patient + ' – ' + fmt.full(d.slot));
     } else if (type === 'appt.booked') {
       var r = D.requests.filter(function (x) { return x.id === d.reqId; })[0];
-      if (r && r.status !== 'approved') { r.status = 'approved'; r.approvedBy = 'simulated practice'; }
+      if (r && r.status !== 'approved') { r.status = 'approved'; r.approvedBy = 'simulated clinic'; }
       if (!D.booked.some(function (b) { return b.id === d.id || (b.time === d.time && b.patient === d.patient); })) D.booked.push({ id: d.id, time: d.time, patient: d.patient, title: d.title });
     } else if (type === 'eta.update') {
       D.etas = D.etas.filter(function (e) { return e.apptId !== d.apptId; }); D.etas.unshift(d);
@@ -84,7 +84,7 @@
     var r = D.requests.filter(function (x) { return x.id === id; })[0];
     if (!r || r.status !== 'pending') return;
     r.status = 'approved'; r.slot = slot || r.slot; r.isNew = false; r.approvedBy = 'You (1 click)';
-    if (!r.simulated) CC.link.post('request.approved', { id: r.id, slot: r.slot, by: 'practice staff (1 click)' });
+    if (!r.simulated) CC.link.post('request.approved', { id: r.id, slot: r.slot, by: 'clinic staff (1 click)' });
     D.booked.push({ id: 'b-' + r.id, time: r.slot, patient: r.patient, title: 'GP appointment' });
     access((how || 'Approved') + ': ' + r.patient + ', ' + fmt.full(r.slot));
     toast('✅ Confirmed – ' + (r.simulated ? 'patient informed (simulated)' : 'Pulse is telling ' + r.patient.split(' ')[0] + ' right now'));
@@ -106,7 +106,8 @@
     var people = [
       ['Heinz Becker', '04.07.1941', 'Landline', 'Dizziness when standing up, wants a check-up'],
       ['Fatma Yildiz', '22.01.1950', 'App', 'Follow-up after hospital discharge'],
-      ['Werner Wolf', '09.11.1938', 'Feature phone', 'Repeat blood pressure check']
+      ['Werner Wolf', '09.11.1938', 'Feature phone', 'Repeat blood pressure check'],
+      ['Gisela Hartmann', '17.05.1943', 'Pulse Home (voice device)', 'Swollen ankles for three days, wants to be seen']
     ];
     people.forEach(function (p, i) {
       var d = addDays(day, i); while ([0, 6].indexOf(new Date(d).getDay()) >= 0) d = addDays(d, 1);
@@ -116,7 +117,7 @@
         conditions: [], urgency: 'Routine (no red-flag words)', channel: p[2], slot: slot, createdAt: base });
     });
     D.weekStart = monday(D.requests[0].slot);
-    toast('3 simulated requests added');
+    toast(people.length + ' simulated requests added');
     save(); render();
   }
 
@@ -130,7 +131,7 @@
       if (x && x.status === 'pending') { x.status = 'approved'; CC.link.post('rx.approved', { id: x.id }); access('E-prescription issued: ' + x.patient + ', ' + x.drug); toast('💊 E-prescription issued – Pulse informs the patient'); save(); render(); }
     } else if (act === 'report') {
       var text = $('report-text').value.trim(); if (!text) return;
-      CC.link.post('report.posted', { text: text, from: 'Dr. Schneider practice' });
+      CC.link.post('report.posted', { text: text, from: 'Dr. Schneider\'s clinic' });
       access('Clinical update posted for ' + (D.patient ? D.patient.name : 'patient'));
       toast('Report sent to the patient\'s ePA – Pulse follows up with administrative support');
       save(); render();
@@ -150,14 +151,14 @@
   function renderKpis() {
     var all = D.requests;
     var appr = all.filter(function (r) { return r.status === 'approved'; }).length;
-    var ch = { Landline: 0, 'Feature phone': 0, App: 0 };
+    var ch = { 'Pulse Home (voice device)': 0, Landline: 0, 'Feature phone': 0, App: 0 };
     all.forEach(function (r) { ch[r.channel] = (ch[r.channel] || 0) + 1; });
     var tiles = [
       [all.length, 'Requests received', 'structured, via Pulse'],
       [appr, 'Approved with 1 click', 'no phone call needed'],
       [D.etas.length, 'Delays announced early', 'new arrival time sent by Pulse'],
       [Math.round(appr * 5.5) + ' min', 'Staff time saved', 'est.: 6 min call vs. 30 s review'],
-      [ch.Landline + ' · ' + ch['Feature phone'] + ' · ' + ch.App, 'Landline · Feature phone · App', 'no smartphone needed']
+      [ch['Pulse Home (voice device)'] + ' · ' + ch.Landline + ' · ' + ch['Feature phone'] + ' · ' + ch.App, 'Pulse Home · Landline · Feature phone · App', 'no smartphone needed']
     ];
     $('kpis').innerHTML = tiles.map(function (k) { return '<div class="kpi"><b>' + h(k[0]) + '</b><span>' + h(k[1]) + '</span><small>' + h(k[2]) + '</small></div>'; }).join('');
   }
@@ -177,7 +178,7 @@
         (r.status === 'pending' ? '<div class="row"><button class="btn ok" data-act="approve" data-id="' + r.id + '">✓ Approve (1 click)</button>' +
           (alts.length ? '<select id="alt-' + r.id + '" aria-label="Other slot">' + alts.map(function (t) { return '<option value="' + t + '">' + h(fmt.full(t)) + '</option>'; }).join('') +
           '</select><button class="btn small" data-act="alt" data-id="' + r.id + '">Offer instead</button>' : '') + '</div>'
-          : '<div class="meta">✅ Confirmed by ' + h(r.approvedBy || 'practice') + ' · synced to all systems</div>') +
+          : '<div class="meta">✅ Confirmed by ' + h(r.approvedBy || 'clinic') + ' · synced to all systems</div>') +
         '</article>';
     }).join('') : '<p class="empty">No requests yet. In the Pulse app, call Pulse as Elizabeth – or press “Simulate patient requests”.</p>';
 
