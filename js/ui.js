@@ -13,8 +13,53 @@
 
   var STATUS_LABEL = { idle: 'Watching', working: 'Working', waiting: 'Needs your OK', paused: 'Paused' };
 
+  // ---------- channel switch + phone call view ----------
+  function channelSwitch(w) {
+    return '<div class="channels" role="group" aria-label="How Elizabeth reaches Pulse">' +
+      [['landline', '☎ Landline'], ['feature', '📟 Feature phone'], ['app', '📱 App']].map(function (c) {
+        return '<button class="' + (w.channel === c[0] ? 'on' : '') + '" data-act="channel" data-ch="' + c[0] + '">' + c[1] + '</button>';
+      }).join('') + '</div>';
+  }
+
+  var STEP_CHIPS = {
+    verify: ['I am Elizabeth Krüger, my daughter is Anna', 'Maria'],
+    listen: ['I don\'t feel very well. I am short of breath and have body aches. I think I should see my doctor.', 'I missed my bus', 'What is coming up?'],
+    pick: ['Thursday please', 'The earliest one'],
+    confirm: ['Yes', 'No, Thursday'],
+    transport: ['I would prefer door-to-door help, I do not feel well', 'Public transport is fine'],
+    reminders: ['Yes please', 'No thanks'],
+    delayConfirm: ['Yes please'],
+    support: ['Please explain them to me', 'Just send a summary to Anna'],
+    homecare: ['Yes', 'No'],
+    refill: ['Yes, that is right', 'No, I still have enough'],
+    remindAck: ['Thank you'],
+    limited: []
+  };
+
+  function callView(w) {
+    var c = w.call;
+    var dev = w.channel === 'feature' ? 'feature phone ' + w.senior.featurePhone : 'landline ' + w.senior.landline;
+    var pendingBoth = w.approvals.filter(function (a) { return a.status === 'pending' && a.approver === 'both' && a.relativeOk; });
+    var chips = c ? (STEP_CHIPS[c.step] || []) : [];
+    if (c && c.step === 'listen' && pendingBoth.length) chips = ['Yes, please submit it', 'No'];
+    var lines = c ? c.transcript.slice(-6) : [];
+    return channelSwitch(w) +
+      '<p class="sim-note">Elizabeth has no screen. This panel shows <b>what she hears</b> on her ' + h(dev) + '. Answer with the microphone, the chips or ⌨.</p>' +
+      '<section class="phone-call ' + (c ? 'live' : '') + '">' +
+      '<div class="pc-head"><span class="pc-dot"></span><div><b>' + (c ? (c.direction === 'in' ? 'Pulse is calling Elizabeth' : 'Call with Pulse') : 'Pulse Care Concierge') + '</b>' +
+      '<span>' + (c ? h(c.category || '') + (c.verified ? ' · identity confirmed' : '') : 'Hotline 0800 555 7857 · speaks first: "I am an AI assistant"') + '</span></div></div>' +
+      (c ? '<div class="pc-lines">' + lines.map(function (l) {
+        return '<p class="' + (l.who === 'Pulse' ? 'pulse-line' : 'her-line') + '"><small>' + (l.who === 'Pulse' ? '🔊 Pulse' : '🗣 Elizabeth') + '</small>' + h(l.text) + '</p>';
+      }).join('') + '</div>' : '<p class="pc-idle">Elizabeth picks up her ' + (w.channel === 'feature' ? 'feature phone' : 'landline') + ' and dials one number. No app, no password.</p>') +
+      '<div class="row">' + (c ? '<button class="btn btn-no" data-act="hang-up">Hang up</button>'
+        : '<button class="btn btn-yes" data-act="call-start">📞 Call Pulse</button>') + '</div></section>' +
+      (chips.length ? '<div class="chips">' + chips.map(function (x) { return '<button class="chip" data-act="say" data-text="' + h(x) + '">' + h(x) + '</button>'; }).join('') + '</div>' : '') +
+      '<label class="switchrow small"><input type="checkbox" data-act="noisy"' + (w.noisyLine ? ' checked' : '') + '><span>Demo: noisy line (Pulse mishears a weekday – watch the confirmation loop)</span></label>';
+  }
+
   // ---------- senior view ----------
   function seniorView(w) {
+    if (w.channel !== 'app') return callView(w);
     var hour = new Date(w.now).getHours();
     var greet = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
     var upcoming = w.appointments.filter(function (a) { return a.status === 'booked' && a.time > w.now; })
@@ -22,7 +67,7 @@
     var approvals = w.approvals.filter(function (a) { return a.status === 'pending'; });
     var docs = w.documents.slice().reverse();
 
-    return '' +
+    return channelSwitch(w) +
       '<section class="greet"><h1>' + greet + ', ' + h(w.senior.short) + '</h1>' +
       '<p class="muted">' + h(CC.fmt.day(w.now)) + ' · ' + h(CC.fmt.time(w.now)) + '</p></section>' +
 
@@ -30,7 +75,7 @@
       '<span class="pulse"></span><div><strong>' + STATUS_LABEL[w.status.mode] + '</strong><p>' + h(w.status.text) + '</p></div>' +
       (w.paused ? '<button class="btn btn-primary" data-act="resume">Resume</button>' : '') + '</section>' +
 
-      approvals.map(function (a) { return approvalCard(a, 'Margaret'); }).join('') +
+      approvals.map(function (a) { return approvalCard(a, 'Elizabeth'); }).join('') +
       medNowCard(w) +
 
       '<h2>Coming up</h2>' +
@@ -112,24 +157,48 @@
     if (!items.length) return '<p class="muted">Tap the microphone and talk to me.</p>';
     return '<div class="chat">' + items.map(function (m) {
       var mine = (perspective === 'senior' && m.from === 'senior') || (perspective === 'anna' && m.from === 'anna');
-      var who = m.from === 'concierge' ? 'Concierge' : m.from === 'anna' ? 'Anna' : 'Margaret';
+      var who = m.from === 'concierge' ? 'Pulse' : m.from === 'anna' ? 'Anna' : 'Elizabeth';
       return '<div class="bubble ' + (mine ? 'me' : m.from) + (m.urgent ? ' urgent' : '') + '"><small>' + who + ' · ' + h(CC.fmt.time(m.time)) + '</small>' + h(m.text) + '</div>';
     }).join('') + '</div>';
   }
 
+  // Dual-consent review card for Anna: context first, then the draft, missing evidence, approve / request changes.
+  function reviewCard(a) {
+    var r = a.review || {};
+    var done = a.relativeOk;
+    return '<section class="approval review"><div class="lvl">🔴 New application draft · ' + (done ? '✅ Consent 1 of 2 given – waiting for Elizabeth' : 'Awaiting family review') + '</div>' +
+      '<p class="big">' + h(a.detail) + '</p>' +
+      (r.context ? '<p class="small"><b>Why Pulse suggests this</b></p><ul class="ticks">' + r.context.map(function (x) { return '<li>✅ ' + h(x) + '</li>'; }).join('') + '</ul>' : '') +
+      (r.prefilled ? '<p class="small"><b>Already filled in from data held</b></p><ul>' + r.prefilled.map(function (x) { return '<li>' + h(x) + '</li>'; }).join('') + '</ul>' : '') +
+      (r.benefit ? '<p class="small"><b>Expected benefit:</b> ' + h(r.benefit) + '</p>' : '') +
+      (r.costs ? '<p class="small"><b>Costs:</b> ' + h(r.costs) + '</p>' : '') +
+      (r.missing ? '<p class="small"><b>Missing evidence</b></p><ul>' + r.missing.map(function (x, i) {
+        var up = a.uploads && a.uploads[i];
+        return '<li>' + (up ? '✅ ' : '⬜ ') + h(x) + (up ? ' – uploaded' : ' <button class="link" data-act="upload" data-id="' + a.id + '" data-i="' + i + '">Upload / add</button>') + '</li>';
+      }).join('') + '</ul>' : '') +
+      (done ? '<p class="small">Pulse is now asking Elizabeth by phone. Only her own "yes" submits it.</p>'
+        : '<div class="row"><button class="btn btn-yes" data-act="approve" data-id="' + a.id + '" data-by="Anna">Approve (consent 1 of 2)</button>' +
+          '<button class="btn btn-no" data-act="reject" data-id="' + a.id + '" data-by="Anna">Request changes</button></div>') + '</section>';
+  }
+
   function approvalCard(a, viewer) {
-    var canAct = viewer === 'Margaret' || a.approver === 'either';
+    if (a.approver === 'both') {
+      if (viewer === 'Anna') return reviewCard(a);
+      if (!a.relativeOk) return '<section class="approval"><div class="lvl">🔴 Prepared – nothing sent</div><p class="big">' + h(a.detail) +
+        '</p><p class="small">Waiting for Anna\'s review (consent 1 of 2). Then I will ask you myself.</p></section>';
+    }
+    var canAct = viewer === 'Elizabeth' || a.approver === 'either' || a.approver === 'both';
     // "Send 3 applications: A; B; C." → heading plus a readable list
     var detail = '<p class="big">' + h(a.detail) + '</p>';
     var m = a.detail.match(/^([^:]+):\s*(.+;.+)$/);
     if (m) {
       detail = '<p class="big">' + h(m[1]) + ':</p><ul>' + m[2].replace(/\.$/, '').split(/;\s*/).map(function (x) { return '<li>' + h(x) + '</li>'; }).join('') + '</ul>';
     }
-    return '<section class="approval"><div class="lvl">🔴 ' + (viewer === 'Margaret' ? 'Needs your OK' : 'Approval for Margaret') + '</div>' +
+    return '<section class="approval"><div class="lvl">🔴 ' + (viewer === 'Elizabeth' ? 'Needs your OK' : 'Approval for Elizabeth') + '</div>' +
       detail + '<p class="muted small">' + h(a.reason) + '</p>' +
       (canAct ? '<div class="row"><button class="btn btn-yes" data-act="approve" data-id="' + a.id + '" data-by="' + viewer + '">Yes, go ahead</button>' +
         '<button class="btn btn-no" data-act="reject" data-id="' + a.id + '" data-by="' + viewer + '">No</button></div>'
-        : '<p class="small">Only Margaret can confirm this one.</p>') + '</section>';
+        : '<p class="small">Only Elizabeth can confirm this one.</p>') + '</section>';
   }
 
   function annaMsgs(w) { return w.messages.filter(function (m) { return !m.to || m.to === 'anna'; }); }
@@ -139,26 +208,35 @@
     var v = w.vollmacht;
     var role = { approve: 'can see bookings and confirm 🔴 steps', inform: 'is kept informed only', none: 'has no access' }[v.relativeRole];
     var approvals = w.approvals.filter(function (a) { return a.status === 'pending'; });
+    var c = w.call;
+    var live = w.privacy.transcript === 'live';
     return '' +
-      '<section class="rel-head"><div class="avatar">AW</div><div><b>' + h(w.relative.name) + '</b><p class="muted small">Daughter · ' + h(w.relative.city) + ' · ' + role + '</p></div></section>' +
-      '<p class="privacy">🔒 Anna sees appointments, rides, papers and safety alerts. She does <b>not</b> see Margaret\'s conversations. Margaret can change this at any time.</p>' +
-      (v.relativeRole === 'none' || !w.consent.relative ? '<p class="muted">Margaret has switched off Anna\'s access.</p>' :
+      '<section class="rel-head"><div class="avatar">AK</div><div><b>' + h(w.relative.name) + '</b><p class="muted small">Family Companion App · Daughter · ' + h(w.relative.city) + ' · ' + role + '</p></div></section>' +
+      '<p class="privacy">🔒 ' + (live ? 'Elizabeth allows a <b>live transcript</b> of her calls.' : 'Elizabeth shares <b>action summaries only</b> – not her words.') +
+      ' She can change this at any time (Settings → consent checklist).</p>' +
+      (v.relativeRole === 'none' || !w.consent.relative ? '<p class="muted">Elizabeth has switched off Anna\'s access.</p>' :
+        (c ? '<section class="livecall"><div class="lvl">🔴 LIVE · ' + (c.direction === 'in' ? 'Pulse called Elizabeth' : 'Elizabeth called Pulse') + ' · ' + h(CC.fmt.time(c.start)) + '</div>' +
+          '<p><b>Category:</b> ' + h(c.category || '–') + '<br><b>Actions:</b> ' + h(c.actions.length ? c.actions.join(', ') : 'being considered') + '</p>' +
+          (live ? '<div class="pc-lines small">' + c.transcript.slice(-4).map(function (l) { return '<p><small>' + h(l.who) + '</small>' + h(l.text) + '</p>'; }).join('') + '</div>'
+            : '<p class="muted small">Transcript not shared – Elizabeth chose action summaries only.</p>') + '</section>' : '') +
         approvals.map(function (a) { return approvalCard(a, 'Anna'); }).join('') +
-        '<h2>Messages from the Concierge</h2>' +
+        (w.liveFeed.length ? '<h2>Live timeline</h2><ul class="timeline">' + w.liveFeed.slice(0, 10).map(function (f) {
+          return '<li><span>' + h(CC.fmt.time(f.time)) + '</span>' + h(f.text) + '</li>'; }).join('') + '</ul>' : '') +
+        '<h2>Messages from Pulse</h2>' +
         (annaMsgs(w).length ? '<ul class="feed">' + annaMsgs(w).map(function (m) {
           return '<li class="lvl-' + m.level + '"><span class="dot">' + lvl(m.level).icon + '</span><div><p>' + h(m.text) + '</p><small>' + h(CC.fmt.short(m.time)) + '</small></div></li>';
         }).join('') + '</ul>' : '<p class="muted">No messages yet.</p>') +
-        '<h2>Ask the Concierge for Margaret</h2>' +
+        '<h2>Ask the Concierge for Elizabeth</h2>' +
         '<div class="chips">' + ['Mum is starting chemotherapy next month', 'Book Mum a cardiologist', 'What is coming up?']
           .map(function (c) { return '<button class="chip" data-act="say-anna" data-text="' + h(c) + '">' + h(c) + '</button>'; }).join('') + '</div>' +
         '<form class="ask" data-form="anna"><input name="q" placeholder="Type a request…" autocomplete="off"><button class="btn btn-primary">Send</button></form>' +
-        '<p class="muted small">Requests from Anna that change Margaret\'s plans always need Margaret\'s own OK (duty of loyalty).</p>');
+        '<p class="muted small">Requests from Anna that change Elizabeth\'s plans always need Elizabeth\'s own OK (duty of loyalty).</p>');
   }
 
   // ---------- audit log ----------
   function logView(w) {
     if (!w.log.length) return '<h2>Activity log</h2><p class="muted">Every action, with its reason, will appear here.</p>';
-    return '<h2>Activity log</h2><p class="muted small">Everything the Concierge did, why, and under which rule. Margaret can undo actions.</p><ul class="log">' +
+    return '<h2>Activity log</h2><p class="muted small">Everything the Concierge did, why, and under which rule. Elizabeth can undo actions.</p><ul class="log">' +
       w.log.map(function (e) {
         var open = ui.openWhy[e.id];
         return '<li class="lvl-' + e.level + (e.undone ? ' undone' : '') + (e.blocked ? ' blocked' : '') + '">' +
@@ -184,7 +262,7 @@
     return '' +
       '<section class="card vm"><div class="vm-head"><span>📜</span><div><b>Digital Vollmacht</b><p class="small muted">' + h(v.id) + ' · granted by ' + h(v.grantedBy) + ' on ' + h(CC.fmt.day(v.grantedAt)) +
       '<br>valid until ' + h(CC.fmt.day(v.validUntil)) + ' · revocable at any time</p></div></div>' +
-      '<p class="small">This defines what the Concierge may do <b>for Margaret</b>. It is an instruction framework from Margaret – it does not replace a legal power of attorney (Vorsorgevollmacht) or a court-appointed guardian.</p></section>' +
+      '<p class="small">This defines what the Concierge may do <b>for Elizabeth</b>. It is an instruction framework from Elizabeth – it does not replace a legal power of attorney (Vorsorgevollmacht) or a court-appointed guardian.</p></section>' +
 
       '<h2>The traffic light</h2><ul class="legend">' +
       '<li>🟢 <b>Acts alone</b> – reminders, information, moving a routine check-up</li>' +
@@ -206,10 +284,18 @@
         return '<option value="' + o[0] + '"' + (v.relativeRole === o[0] ? ' selected' : '') + '>' + o[1] + '</option>';
       }).join('') + '</select></label>' +
 
-      '<h2>Consent</h2><ul class="consents">' +
-      '<li>' + (w.consent.senior ? '✅' : '⬜') + ' Margaret (main user) <button class="link" data-act="consent-text" data-who="senior">Read</button></li>' +
-      '<li>' + (w.consent.relative ? '✅' : '⬜') + ' Anna (overseer, optional) <button class="link" data-act="consent-text" data-who="relative">Read</button></li>' +
-      '<li>' + (w.consent.crisisContact ? '✅' : '⬜') + ' Alert Anna in a personal crisis <label class="inline"><input type="checkbox" data-act="crisis"' + (w.consent.crisisContact ? ' checked' : '') + '> allowed</label></li></ul>' +
+      '<h2>Consent checklist (onboarding)</h2><p class="small muted">Set up once by Anna together with Elizabeth. Every item is enforced by the rule engine, not just shown.</p><ul class="consents">' +
+      '<li>' + (w.consent.senior ? '✅' : '⬜') + ' <b>1. Elizabeth agrees</b> (main user) · ' + h(CC.fmt.day(w.consent.seniorAt)) + ' <button class="link" data-act="consent-text" data-who="senior">Read</button></li>' +
+      '<li>' + (w.consent.relative ? '✅' : '⬜') + ' <b>2. Anna agrees</b> (second manager, optional) · ' + h(CC.fmt.day(w.consent.relativeAt)) + ' <button class="link" data-act="consent-text" data-who="relative">Read</button></li>' +
+      '<li><b>3. What Anna may see</b><div class="stages">' + [['appointments', 'Appointments'], ['rides', 'Rides'], ['medication', 'Medication'], ['healthDetails', 'Health details']].map(function (s) {
+        return '<label><input type="checkbox" data-act="share" data-key="' + s[0] + '"' + (w.sharing[s[0]] ? ' checked' : '') + '> ' + s[1] + '</label>'; }).join('') +
+      '</div><label class="field">Call transcripts for Anna<select data-act="transcript"><option value="summary"' + (w.privacy.transcript === 'summary' ? ' selected' : '') +
+      '>Action summaries only</option><option value="live"' + (w.privacy.transcript === 'live' ? ' selected' : '') + '>Live transcript (two sets of eyes)</option></select></label></li>' +
+      '<li><b>4. Functions Elizabeth approves</b><div class="stages">' +
+      '<label><input type="checkbox" data-act="cons" data-key="proactive"' + (w.consent.proactive ? ' checked' : '') + '> Proactive (Pulse calls first)</label>' +
+      '<label><input type="checkbox" data-act="cons" data-key="reactive"' + (w.consent.reactive ? ' checked' : '') + '> Reactive (acts on my requests)</label></div></li>' +
+      '<li>' + (w.consent.crisisContact ? '✅' : '⬜') + ' <b>5. Alert Anna in a personal crisis</b> <label class="inline"><input type="checkbox" data-act="crisis"' + (w.consent.crisisContact ? ' checked' : '') + '> allowed</label></li>' +
+      '<li>📞 <b>Registered numbers</b> (caller ID): landline ' + h(w.senior.landline) + ' · feature phone ' + h(w.senior.featurePhone) + '</li></ul>' +
 
       '<h2>Accessibility</h2><ul class="perms">' +
       '<li><label><input type="checkbox" data-act="large"' + (document.body.classList.contains('large') ? ' checked' : '') + '><span>Extra large text</span></label></li>' +
@@ -222,29 +308,30 @@
 
   // ---------- consent texts ----------
   var CONSENT = {
-    senior: '<h2>Consent – main user</h2><p>I, Margaret Weber, allow the Care Concierge service to:</p><ul>' +
+    senior: '<h2>Consent – main user</h2><p>I, Elizabeth Krüger, allow the Pulse Care Concierge service to:</p><ul>' +
       '<li>store my appointments, contacts, insurer details and the papers it prepares,</li>' +
       '<li>contact practices, transport services and my insurer <b>on my behalf, within my digital Vollmacht</b>,</li>' +
       '<li>process health information (GDPR Art. 9) <b>only</b> for these tasks – medical details are only shared after I say yes.</li></ul>' +
       '<p>The Concierge always says it is an AI. It never decides medical questions and never sends applications without a human OK. ' +
       'I can see every action, undo it, say "stop" at any time, and withdraw this consent – then my data is deleted.</p>',
-    relative: '<h2>Consent – overseer (optional)</h2><p>I, Anna Weber, agree to be Margaret\'s overseer, as she chose. I understand that:</p><ul>' +
-      '<li>the Concierge works for <b>Margaret</b>, not for me – my requests that change her plans need her OK,</li>' +
-      '<li>I see appointments, rides, papers and safety alerts, but <b>not</b> her conversations,</li>' +
-      '<li>I may only confirm 🔴 steps if Margaret allows it, and never steps that benefit me,</li>' +
-      '<li>Margaret can end my access at any time.</li></ul>'
+    relative: '<h2>Consent – overseer (optional)</h2><p>I, Anna Krüger, agree to be Elizabeth\'s overseer, as she chose. I understand that:</p><ul>' +
+      '<li>the Concierge works for <b>Elizabeth</b>, not for me – my requests that change her plans need her OK,</li>' +
+      '<li>I see what Elizabeth chose to share (appointments, rides, medication, health details) and safety alerts – her conversations only if she allows a live transcript,</li>' +
+      '<li>sending applications needs <b>two consents</b>: my review first, then Elizabeth\'s own yes,</li>' +
+      '<li>I may only confirm 🔴 steps if Elizabeth allows it, and never steps that benefit me,</li>' +
+      '<li>Elizabeth can end my access at any time.</li></ul>'
   };
 
   ui.CONSENT = CONSENT;
 
   // ---------- onboarding ----------
   var ONBOARD = [
-    '<div class="ob-icon">👋</div><h2>Hello, I am your Care Concierge</h2><p class="big">I am an <b>AI assistant</b>, not a person.</p>' +
+    '<div class="ob-icon">👋</div><h2>Hello, I am your Pulse Care Concierge</h2><p class="big">I am an <b>AI assistant</b>, not a person.</p>' +
       '<p>I look after your doctor appointments, rides and paperwork – and I do things for you, not just give advice.</p>' +
       '<p>You stay in charge: I tell you what I did, I ask before anything important, and you can say <b>"Stop"</b> at any time.</p>',
-    CONSENT.senior + '<label class="check"><input type="checkbox" checked disabled> Margaret agrees (demo)</label>',
+    CONSENT.senior + '<label class="check"><input type="checkbox" checked disabled> Elizabeth agrees (demo)</label>',
     '<h2>Someone to keep an eye on things?</h2><p>You can choose a person you trust. They are informed and can help – but they cannot take over.</p>' +
-      '<div class="card"><b>Anna Weber</b> (daughter, Hamburg)<p class="small muted">Role: informed + may confirm 🔴 steps</p></div>' + CONSENT.relative,
+      '<div class="card"><b>Anna Krüger</b> (daughter, Leipzig)<p class="small muted">Role: informed + may confirm 🔴 steps</p></div>' + CONSENT.relative,
     '<h2>Your digital Vollmacht</h2><ul class="legend"><li>🟢 I act alone – reminders, moving a routine check-up</li>' +
       '<li>🟡 I act, then tell you – new appointments, rides up to €60</li><li>🔴 I prepare, you confirm – sending papers, sharing medical details</li>' +
       '<li>🛟 Emergencies: I always point you to human help</li></ul><p class="small muted">You can change this any time under "Vollmacht".</p>'
@@ -317,7 +404,7 @@
   };
 
   // ---------- input ----------
-  ui.sendSenior = function (text) { ui.scrollChat = true; CC.brain.respond(text, 'Margaret'); };
+  ui.sendSenior = function (text) { ui.scrollChat = true; CC.brain.respond(text, 'Elizabeth'); };
 
   ui.mic = function () {
     var btn = $('mic');
