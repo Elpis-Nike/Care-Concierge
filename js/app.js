@@ -14,7 +14,7 @@
     if (CC.link) { CC.link.clear(); CC.link.post('app.reset', { patient: snapshot() }); }
   }
 
-  // What the practice may see about Elizabeth: only what her consent allows. Never transport details.
+  // What the clinic may see about Elizabeth: only what her consent allows. Never transport details.
   function snapshot() {
     var w = CC.state;
     return {
@@ -31,7 +31,7 @@
   // ---------- live link to the clinic dashboard ----------
   if (CC.link) {
     CC.link.on('hello', function () { CC.state.clinic.lastSeen = Date.now(); CC.link.post('patient.snapshot', snapshot()); });
-    CC.link.on('request.approved', function (d) { CC.journey.clinicApproved(d.id, d.slot, d.by || 'practice staff'); });
+    CC.link.on('request.approved', function (d) { CC.journey.clinicApproved(d.id, d.slot, d.by || 'clinic staff'); });
     CC.link.on('report.posted', function (d) { CC.journey.report(d.text, d.from); });
     CC.link.on('rx.approved', function (d) { CC.journey.rxApproved(d.id); });
   }
@@ -104,6 +104,7 @@
       case 'channel': w.channel = el.dataset.ch; if (w.channel === 'app' && w.call) CC.journey.hangUp(); ui.view = 'senior'; ui.render(); break;
       case 'call-start': CC.journey.startCall(w.channel === 'app' ? 'landline' : w.channel); break;
       case 'call-landline': ui.view = 'senior'; if (w.call) CC.journey.hangUp(); CC.journey.startCall('landline'); break;
+      case 'call-home': ui.view = 'senior'; if (w.call) CC.journey.hangUp(); CC.journey.startCall('home'); break;
       case 'hang-up': CC.journey.hangUp(); break;
       case 'missed-bus': missedBusDemo(); break;
       case 'open-dash': window.open('dashboard.html', 'pulse-dashboard'); break;
