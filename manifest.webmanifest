@@ -1,7 +1,7 @@
 {
-  "name": "Care Concierge",
-  "short_name": "Concierge",
-  "description": "Proactive, voice-first AI agent for seniors – acting within a digital Vollmacht (DFC #7 prototype).",
+  "name": "Pulse Care Concierge",
+  "short_name": "Pulse",
+  "description": "Pulse – proactive, voice-first AI agent for seniors – acting within a digital Vollmacht (DFC #7 prototype).",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
