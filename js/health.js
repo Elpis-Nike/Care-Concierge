@@ -11,6 +11,11 @@
   CC.health = {
     med: med,
 
+    // Refill maths: a pack of 60 at 2 a day lasts 30 days; Pulse checks in 3 days before (day 27).
+    packDays: function (m) { return m.packSize && m.perDay ? Math.floor(m.packSize / m.perDay) : null; },
+    refillDay: function (m) { var d = CC.health.packDays(m); return d === null ? null : Math.max(1, d - 3); },
+    daysLeft: function (m) { return m.perDay ? Math.floor(m.stock / m.perDay) : null; },
+
     // Doses still open (due or already reminded once).
     openDoses: function (w) { return w.doses.filter(function (d) { return d.status === 'due' || d.status === 'reminded'; }); },
 
@@ -31,7 +36,7 @@
       });
     },
 
-    // Margaret confirms: every open dose is recorded as taken (stock goes down).
+    // Elizabeth confirms: every open dose is recorded as taken (stock goes down).
     markTaken: function (w, by) {
       var open = CC.health.openDoses(w);
       if (!open.length) return 0;
@@ -41,7 +46,7 @@
         d.status = 'taken'; d.at = w.now;
         var m = med(w, d.medId); m.stock = Math.max(0, m.stock - 1);
       });
-      CC.log({ title: 'Recorded: medication taken', level: 'green', actor: by || 'Margaret',
+      CC.log({ title: 'Recorded: medication taken', level: 'green', actor: by || 'Elizabeth',
         summary: CC.health.describe(w, open), why: 'Dose log – exactly as prescribed in the medication plan.' });
       CC.bus.emit('change');
       return open.length;
@@ -57,7 +62,7 @@
       var doc = w.epa.docs.slice().sort(function (a, b) { return b.date - a.date; })[0];
       w.epa.accessLog.unshift({ time: w.now, doc: doc.title, purpose: purpose });
       CC.log({ title: 'Read health record (ePA): ' + doc.title, level: 'green', summary: 'Only this document, for: ' + purpose,
-        why: 'Margaret asked. Access only with her consent, per task, logged – no copy of her medical history is kept.' });
+        why: 'Elizabeth asked. Access only with her consent, per task, logged – no copy of her medical history is kept.' });
       CC.say('The latest entry is a ' + doc.type.toLowerCase() + ' from ' + doc.from + ' (' + CC.fmt.day(doc.date) + '): ' + doc.summary +
         ' If you have questions about it, I can send them to the practice.');
       return doc;
@@ -76,7 +81,7 @@
       var text = a.basic + (withDetail ? ' ' + a.detail : '');
       w.messages.unshift({ id: CC.uid('msg'), time: w.now, text: text, level: a.level || 'green', to: c.id, stage: a.stage });
       if (c.id === 'anna') CC.bus.emit('relative-message', { text: text });
-      sent.push(c.short + (withDetail ? ' (with medical details – allowed by Margaret)' : ' (basic info only)'));
+      sent.push(c.short + (withDetail ? ' (with medical details – allowed by Elizabeth)' : ' (basic info only)'));
     });
     CC.bus.emit('change');
     return { data: sent, summary: sent.length ? 'Notified ' + sent.join(', ') + '.' : 'No contact asked for this update.' };
@@ -95,7 +100,7 @@
   };
 
   CC.tools.message_practice = function (w, a) {
-    return { data: true, summary: 'Sent Margaret\'s question to ' + a.to + ': "' + a.text + '". A doctor will answer – the agent gives no medical advice.' };
+    return { data: true, summary: 'Sent Elizabeth\'s question to ' + a.to + ': "' + a.text + '". A doctor will answer – the agent gives no medical advice.' };
   };
 
   // ---------- plan templates ----------
@@ -106,7 +111,7 @@
       id: CC.uid('plan'), title: 'Medication reminder ' + hour,
       steps: [{ action: 'med_reminder', tool: 'say_reminder', label: second ? 'Second medication reminder' : 'Medication reminder',
         why: 'Medication plan from ' + w.medPlan[0].prescribedBy + ': doses at ' + hour + '. The agent reminds – it never changes a dose.',
-        args: { text: (second ? 'Margaret, I have not heard yet – did you take your ' + hour + ' tablets? ' : 'It is ' + hour + ' – time for your tablets: ') +
+        args: { text: (second ? 'Elizabeth, I have not heard yet – did you take your ' + hour + ' tablets? ' : 'It is ' + hour + ' – time for your tablets: ') +
           list + '. Say "taken" when you are done.' } }]
     };
   };
@@ -115,8 +120,8 @@
     return {
       id: CC.uid('plan'), title: 'Missed medication',
       steps: [{ action: 'notify_contact', tool: 'notify_contacts', label: 'Tell the contacts who asked about missed doses',
-        why: 'Two reminders without confirmation. Margaret chose who is told about missed doses.',
-        args: { stage: 'missed', level: 'yellow', basic: 'Margaret has not confirmed her ' + CC.fmt.time(doses[0].time) + ' medication.',
+        why: 'Two reminders without confirmation. Elizabeth chose who is told about missed doses.',
+        args: { stage: 'missed', level: 'yellow', basic: 'Elizabeth has not confirmed her ' + CC.fmt.time(doses[0].time) + ' medication.',
           detail: '(' + CC.health.describe(w, doses) + ') A short call may help.' } }],
       onDone: function () { CC.say('I have noted the ' + CC.fmt.time(doses[0].time) + ' tablets as not confirmed. If you take them now, just say "taken". Do not take a double dose later – if unsure, ask your doctor or pharmacist.'); }
     };
@@ -130,7 +135,7 @@
           approvalText: function () { return 'Ask ' + m.prescribedBy + ' for a repeat prescription of ' + m.drug + ' ' + m.strength + '.'; },
           args: { medId: m.id } },
         { action: 'notify_relative', tool: 'notify_relative', label: 'Update Anna', why: 'New request sent (yellow).',
-          args: { level: 'yellow', text: 'Repeat prescription for Margaret\'s ' + m.drug + ' requested from ' + m.prescribedBy + ' (' + m.stock + ' tablets left).' } }
+          args: { level: 'yellow', text: 'Repeat prescription for Elizabeth\'s ' + m.drug + ' requested from ' + m.prescribedBy + ' (' + m.stock + ' tablets left).' } }
       ],
       onDone: function () { CC.say('You have ' + m.stock + ' ' + m.drug + ' tablets left, so I asked ' + m.prescribedBy + ' for a new prescription. You can collect it at the pharmacy with your health card.'); }
     };
@@ -140,19 +145,19 @@
     var p = CC.practices[appt.practiceId];
     var what = appt.title + ' at ' + p.name;
     var basic = {
-      before: 'Tomorrow at ' + CC.fmt.time(appt.time) + ': Margaret has her ' + what + '.',
-      during: 'Margaret is now at ' + p.name + ' for her ' + appt.title.toLowerCase() + '.',
-      after: 'Margaret\'s ' + appt.title.toLowerCase() + ' at ' + p.name + ' is finished.'
+      before: 'Tomorrow at ' + CC.fmt.time(appt.time) + ': Elizabeth has her ' + what + '.',
+      during: 'Elizabeth is now at ' + p.name + ' for her ' + appt.title.toLowerCase() + '.',
+      after: 'Elizabeth\'s ' + appt.title.toLowerCase() + ' at ' + p.name + ' is finished.'
     }[stage];
     var detail = {
       before: appt.reason ? 'Reason: ' + appt.reason + '.' + (appt.prep ? ' Preparation: ' + appt.prep : '') : '',
       during: appt.reason ? '(' + appt.reason + ')' : '',
-      after: 'The practice\'s report is now in her health record (ePA); Margaret can read it to you if she likes.'
+      after: 'The practice\'s report is now in her health record (ePA); Elizabeth can read it to you if she likes.'
     }[stage];
     return {
       id: CC.uid('plan'), title: 'Notify contacts (' + stage + ')',
       steps: [{ action: 'notify_contact', tool: 'notify_contacts', label: 'Notify contacts – ' + stage + ' the appointment',
-        why: 'Margaret chose which contacts hear about appointments before, during and after – and how much detail each may see.',
+        why: 'Elizabeth chose which contacts hear about appointments before, during and after – and how much detail each may see.',
         args: { stage: stage, basic: basic, detail: detail, level: 'green' } }]
     };
   };
