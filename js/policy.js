@@ -20,9 +20,9 @@
     notify_contact:         { label: 'Notify chosen contacts', level: 'green', perm: 'notify_relative' },
     med_reminder:           { label: 'Medication reminder (as prescribed)', level: 'green', perm: 'medication' },
     log_dose:               { label: 'Record a dose as taken or missed', level: 'green', perm: 'medication' },
-    request_prescription:   { label: 'Ask the practice for a repeat prescription', level: 'yellow', perm: 'request_prescription' },
+    request_prescription:   { label: 'Ask the clinic for a repeat prescription', level: 'yellow', perm: 'request_prescription' },
     read_health_record:     { label: 'Read the health record (ePA) for this task', level: 'green', perm: 'read_health_record' },
-    message_practice:       { label: 'Send a question to the practice', level: 'yellow', perm: 'message_practice' },
+    message_practice:       { label: 'Send a question to the clinic', level: 'yellow', perm: 'message_practice' },
     // Deliberately NOT defined: changing a dose, diagnosing. Unknown actions are always denied.
     // The "safety screening" at the start of a call is NOT a medical triage: it only looks for red-flag words
     // (chest pain, unconscious, suicidal thoughts …) and routes to 112 / TelefonSeelsorge and a human.
@@ -43,7 +43,7 @@
     share_health_data: 'Share medical details (always asks first)', draft_document: 'Prepare forms',
     submit_application: 'Send applications (always asks first)', notify_relative: 'Keep my contacts informed',
     medication: 'Medication reminders and dose log (as prescribed)', request_prescription: 'Ask for repeat prescriptions',
-    read_health_record: 'Read my health record (ePA) when a task needs it', message_practice: 'Send my questions to the practice'
+    read_health_record: 'Read my health record (ePA) when a task needs it', message_practice: 'Send my questions to the clinic'
   };
 
   CC.policy = {
