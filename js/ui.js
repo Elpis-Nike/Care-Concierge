@@ -16,7 +16,7 @@
   // ---------- channel switch + phone call view ----------
   function channelSwitch(w) {
     return '<div class="channels" role="group" aria-label="How Elizabeth reaches Pulse">' +
-      [['landline', '☎ Landline'], ['feature', '📟 Feature phone'], ['app', '📱 App']].map(function (c) {
+      [['home', '🔘 Pulse Home'], ['landline', '☎ Landline'], ['feature', '📟 Feature phone'], ['app', '📱 App']].map(function (c) {
         return '<button class="' + (w.channel === c[0] ? 'on' : '') + '" data-act="channel" data-ch="' + c[0] + '">' + c[1] + '</button>';
       }).join('') + '</div>';
   }
@@ -38,7 +38,8 @@
 
   function callView(w) {
     var c = w.call;
-    var dev = w.channel === 'feature' ? 'feature phone ' + w.senior.featurePhone : 'landline ' + w.senior.landline;
+    var home = w.channel === 'home';
+    var dev = home ? 'Pulse Home speaker (voice only, ' + w.senior.homeDevice.split('· ')[1] + ')' : w.channel === 'feature' ? 'feature phone ' + w.senior.featurePhone : 'landline ' + w.senior.landline;
     var pendingBoth = w.approvals.filter(function (a) { return a.status === 'pending' && a.approver === 'both' && a.relativeOk; });
     var chips = c ? (STEP_CHIPS[c.step] || []) : [];
     if (c && c.step === 'listen' && pendingBoth.length) chips = ['Yes, please submit it', 'No'];
@@ -46,13 +47,14 @@
     return channelSwitch(w) +
       '<p class="sim-note">Elizabeth has no screen. This panel shows <b>what she hears</b> on her ' + h(dev) + '. Answer with the microphone, the chips or ⌨.</p>' +
       '<section class="phone-call ' + (c ? 'live' : '') + '">' +
-      '<div class="pc-head"><span class="pc-dot"></span><div><b>' + (c ? (c.direction === 'in' ? 'Pulse is calling Elizabeth' : 'Call with Pulse') : 'Pulse Care Concierge') + '</b>' +
-      '<span>' + (c ? h(c.category || '') + (c.verified ? ' · identity confirmed' : '') : 'Hotline 0800 555 7857 · speaks first: "I am an AI assistant"') + '</span></div></div>' +
+      '<div class="pc-head"><span class="pc-dot"></span><div><b>' + (c ? (c.direction === 'in' ? (home ? 'Pulse Home is speaking' : 'Pulse is calling Elizabeth') : (home ? 'Talking to Pulse Home' : 'Call with Pulse')) : (home ? 'Pulse Home' : 'Pulse Care Concierge')) + '</b>' +
+      '<span>' + (c ? h(c.category || '') + (c.verified ? ' · identity confirmed' : '') : (home ? 'Voice-only speaker · one big button · no screen' : 'Hotline 0800 555 7857 · speaks first: "I am an AI assistant"')) + '</span></div></div>' +
       (c ? '<div class="pc-lines">' + lines.map(function (l) {
         return '<p class="' + (l.who === 'Pulse' ? 'pulse-line' : 'her-line') + '"><small>' + (l.who === 'Pulse' ? '🔊 Pulse' : '🗣 Elizabeth') + '</small>' + h(l.text) + '</p>';
-      }).join('') + '</div>' : '<p class="pc-idle">Elizabeth picks up her ' + (w.channel === 'feature' ? 'feature phone' : 'landline') + ' and dials one number. No app, no password.</p>') +
-      '<div class="row">' + (c ? '<button class="btn btn-no" data-act="hang-up">Hang up</button>'
-        : '<button class="btn btn-yes" data-act="call-start">📞 Call Pulse</button>') + '</div></section>' +
+      }).join('') + '</div>' : '<p class="pc-idle">' + (home ? 'Elizabeth presses the big button on her Pulse Home speaker and talks. No screen, no dialling, no password. Pulse Home also speaks reminders to her on its own.'
+        : 'Elizabeth picks up her ' + (w.channel === 'feature' ? 'feature phone' : 'landline') + ' and dials one number. No app, no password.') + '</p>') +
+      '<div class="row">' + (c ? '<button class="btn btn-no" data-act="hang-up">' + (home ? 'End conversation' : 'Hang up') + '</button>'
+        : '<button class="btn btn-yes" data-act="call-start">' + (home ? '🔘 Press the Pulse button' : '📞 Call Pulse') + '</button>') + '</div></section>' +
       (chips.length ? '<div class="chips">' + chips.map(function (x) { return '<button class="chip" data-act="say" data-text="' + h(x) + '">' + h(x) + '</button>'; }).join('') + '</div>' : '') +
       '<label class="switchrow small"><input type="checkbox" data-act="noisy"' + (w.noisyLine ? ' checked' : '') + '><span>Demo: noisy line (Pulse mishears a weekday – watch the confirmation loop)</span></label>';
   }
@@ -246,7 +248,7 @@
           '<div class="row">' + (e.why ? '<button class="link" data-act="why" data-id="' + e.id + '">' + (open ? 'Hide' : 'Why?') + '</button>' : '') +
           (e.undo && !e.undone ? '<button class="link" data-act="undo" data-id="' + e.id + '">↩ Undo</button>' : '') + '</div>' +
           (open ? '<div class="why"><p><b>Reason:</b> ' + h(e.why) + '</p>' + (e.policy ? '<p><b>Rule check:</b> ' + h(e.policy) + '</p>' : '') +
-            (e.transcript ? '<div class="transcript"><b>Call transcript (agent ↔ practice AI)</b>' + e.transcript.map(function (l) {
+            (e.transcript ? '<div class="transcript"><b>Call transcript (agent ↔ clinic AI)</b>' + e.transcript.map(function (l) {
               return '<p><i>' + h(l[0]) + ':</i> ' + h(l[1]) + '</p>';
             }).join('') + '</div>' : '') + '</div>' : '') +
           '</li>';
@@ -295,7 +297,7 @@
       '<label><input type="checkbox" data-act="cons" data-key="proactive"' + (w.consent.proactive ? ' checked' : '') + '> Proactive (Pulse calls first)</label>' +
       '<label><input type="checkbox" data-act="cons" data-key="reactive"' + (w.consent.reactive ? ' checked' : '') + '> Reactive (acts on my requests)</label></div></li>' +
       '<li>' + (w.consent.crisisContact ? '✅' : '⬜') + ' <b>5. Alert Anna in a personal crisis</b> <label class="inline"><input type="checkbox" data-act="crisis"' + (w.consent.crisisContact ? ' checked' : '') + '> allowed</label></li>' +
-      '<li>📞 <b>Registered numbers</b> (caller ID): landline ' + h(w.senior.landline) + ' · feature phone ' + h(w.senior.featurePhone) + '</li></ul>' +
+      '<li>📞 <b>Registered devices</b>: Pulse Home speaker ' + h(w.senior.homeDevice.split('· ')[1]) + ' (paired) · landline ' + h(w.senior.landline) + ' · feature phone ' + h(w.senior.featurePhone) + ' (caller ID)</li></ul>' +
 
       '<h2>Accessibility</h2><ul class="perms">' +
       '<li><label><input type="checkbox" data-act="large"' + (document.body.classList.contains('large') ? ' checked' : '') + '><span>Extra large text</span></label></li>' +
@@ -310,7 +312,7 @@
   var CONSENT = {
     senior: '<h2>Consent – main user</h2><p>I, Elizabeth Krüger, allow the Pulse Care Concierge service to:</p><ul>' +
       '<li>store my appointments, contacts, insurer details and the papers it prepares,</li>' +
-      '<li>contact practices, transport services and my insurer <b>on my behalf, within my digital Vollmacht</b>,</li>' +
+      '<li>contact doctors, clinics and hospitals, transport services and my insurer <b>on my behalf, within my digital Vollmacht</b>,</li>' +
       '<li>process health information (GDPR Art. 9) <b>only</b> for these tasks – medical details are only shared after I say yes.</li></ul>' +
       '<p>The Concierge always says it is an AI. It never decides medical questions and never sends applications without a human OK. ' +
       'I can see every action, undo it, say "stop" at any time, and withdraw this consent – then my data is deleted.</p>',
