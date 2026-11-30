@@ -230,3 +230,35 @@ body.flash #phone { box-shadow: 0 0 0 10px #f59e0b, 0 24px 60px rgba(0,0,0,.25);
 .stages label { display: flex; gap: 6px; align-items: center; }
 
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+
+/* ---------- Pulse: channel switch & phone call ---------- */
+.channels { display: flex; gap: 6px; background: #e7ecf3; border-radius: 14px; padding: 4px; margin-bottom: 12px; }
+.channels button { flex: 1; border: 0; background: transparent; border-radius: 10px; padding: 8px 4px; font-size: .74em; font-weight: 700; color: var(--ink-2); cursor: pointer; }
+.channels button.on { background: #fff; color: var(--navy); box-shadow: 0 1px 4px rgba(0,0,0,.12); }
+.sim-note { font-size: .74em; color: var(--ink-2); background: #fff7e6; border-radius: 10px; padding: 8px 10px; margin: 0 0 12px; }
+.phone-call { background: #10151d; color: #fff; border-radius: 22px; padding: 16px; }
+.phone-call .pc-head { display: flex; gap: 12px; align-items: center; }
+.phone-call .pc-head span { display: block; font-size: .74em; color: #b8c2d0; }
+.pc-dot { width: 14px; height: 14px; border-radius: 50%; background: #6b7280; flex: none; }
+.phone-call.live .pc-dot { background: #22c55e; box-shadow: 0 0 0 0 rgba(34,197,94,.6); animation: pulse 1.6s infinite; }
+.pc-lines { margin-top: 12px; display: flex; flex-direction: column; gap: 8px; }
+.pc-lines p { margin: 0; padding: 8px 10px; border-radius: 12px; font-size: .86em; line-height: 1.35; }
+.pc-lines small { display: block; font-size: .72em; opacity: .75; margin-bottom: 2px; }
+.pulse-line { background: #1f2a37; }
+.her-line { background: #0f766e; align-self: flex-end; max-width: 88%; }
+.pc-idle { color: #cbd5e1; font-size: .88em; margin: 12px 0 4px; }
+.phone-call .btn-yes, .phone-call .btn-no { min-height: 54px; }
+.phone-call .btn-no { background: #b91c1c; border-color: #b91c1c; color: #fff; }
+
+/* ---------- Pulse: Anna's Companion App ---------- */
+.livecall { background: #fff; border: 3px solid #16a34a; border-radius: var(--radius); padding: 12px 14px; margin: 12px 0; font-size: .88em; }
+.livecall .lvl { color: #15803d; font-weight: 800; font-size: .85em; }
+.livecall .pc-lines p { background: var(--bg); color: var(--ink); }
+.timeline { list-style: none; padding: 0; margin: 0; border-left: 3px solid var(--line); }
+.timeline li { padding: 4px 0 8px 12px; font-size: .84em; position: relative; }
+.timeline li::before { content: ''; position: absolute; left: -7px; top: 9px; width: 11px; height: 11px; border-radius: 50%; background: var(--accent); }
+.timeline span { color: var(--muted); font-weight: 700; margin-right: 6px; }
+.review .ticks { list-style: none; padding-left: 0; }
+.review ul { font-weight: 400; font-size: .88em; }
+.consents .stages { margin-top: 6px; }
+.consents .field { margin: 8px 0 0; }
