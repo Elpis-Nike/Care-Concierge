@@ -1,6 +1,12 @@
-# Pulse Care Concierge – showcase app + clinic dashboard (DFC #7 prototype)
+# Pulse Care Concierge – showcase app + Doctor's Dashboard (DFC #7 prototype)
 
-A proactive, voice-first AI agent for seniors that **acts** within a **digital Vollmacht**, on the devices they already have: **landline, feature phone or app**. It:
+A proactive, voice-first AI agent for seniors that **acts** within a **digital Vollmacht**, through four channels:
+- **Pulse Home:** our own voice-only speaker with one big button and no screen. It also speaks reminders on its own.
+- **Landline**
+- **Feature phone**
+- **App**
+
+It:
 - books appointments, including with a doctor the senior chooses
 - arranges rides
 - prepares paperwork
@@ -10,9 +16,9 @@ A proactive, voice-first AI agent for seniors that **acts** within a **digital V
 Every action passes a rule engine (the traffic light) before it runs. All data is fictional.
 
 There are three interfaces:
-1. **Elizabeth (80, Erfurt, no smartphone):** the "Me" tab simulates what she **hears** on her landline or feature phone.
+1. **Elizabeth (80, Erfurt, no smartphone):** the "Me" tab simulates what she **hears** on her Pulse Home speaker, landline or feature phone. Pick the channel at the top of the screen; the demo button **🔘 Talk via Pulse Home** starts a conversation on the speaker.
 2. **Anna (her daughter):** the Family Companion App, under the "Anna" tab. It shows the live call, a timeline, reviews and dual consent.
-3. **The practice:** `dashboard.html` (Pulse for practices). It handles structured requests, 1-click approval, the calendar, arrivals and delays, the consented patient record, prescriptions and demand planning.
+3. **The clinic:** `dashboard.html` (Pulse Doctor's Dashboard). It handles structured requests, 1-click approval, the calendar, arrivals and delays, the consented patient record, prescriptions and demand planning.
 
 **Live demo link for the jury:** `https://elpis-nike.github.io/Care-Concierge/demo.html`. It shows the app and the dashboard side by side, already connected. On a phone it shows two buttons instead.
 
@@ -27,7 +33,7 @@ Open `index.html` **and** `dashboard.html` side by side **in the same browser**,
 3. The **dashboard** receives a structured request: reason, GP on file, insurance ✓, records ✓, **no transport data**. Click **✓ Approve (1 click)**.
 4. Pulse confirms: *"No paperwork – just bring your insurance card"*, and suggests when to leave home. It then asks *"public transport or door-to-door?"* (it books a taxi) and *"reminders the day before and that morning?"*.
 5. Open the **Anna** tab: the live call, the category, the actions, and a timeline where every step is logged. The transcript only appears if Elizabeth allows it (Settings → consent checklist).
-6. **🚌 2. Missed the bus:** a call from her feature phone. Pulse informs the practice, and the **dashboard shows the new arrival time**. Anna sees "⚠ delayed · practice informed".
+6. **🚌 2. Missed the bus:** a call from her feature phone. Pulse informs the clinic, and the **dashboard shows the new arrival time**. Anna sees "⚠ delayed · clinic informed".
 7. **🩺 3. Physician report** (or **Post updated report** on the dashboard):
    - Pulse calls in the evening, explains **6 support programmes** (administrative guidance, not medical advice), and drafts the **home-care application**.
    - **Dual consent:** Anna reviews it in her tab (context, missing evidence, upload) and gives **consent 1 of 2**. Then Pulse asks Elizabeth: *"No personal costs. Shall I submit it?"* Her yes is **consent 2 of 2**.
@@ -61,7 +67,7 @@ Without the app open, the dashboard's **▶ Simulate patient requests** button f
 | File | Role |
 |---|---|
 | `js/world.js` | Simulated world: Elizabeth, contacts, Vollmacht, medication plan, ePA, appointments, timeline |
-| `js/services.js` | Mock practices, doctor directory, transport, insurer, document catalogue |
+| `js/services.js` | Mock clinics, doctor directory, transport, insurer, document catalogue |
 | `js/policy.js` | **Rule engine**: traffic light, cost limit, Vollmacht permissions, ePA consent. It has **no "change dose" action** |
 | `js/agent.js` | Runs multi-step plans, approvals, undo, audit log |
 | `js/health.js` | Medication reminders and dose log, repeat prescriptions, ePA reading, contact notifications |
@@ -70,7 +76,7 @@ Without the app open, the dashboard's **▶ Simulate patient requests** button f
 | `js/voice.js`, `js/ui.js`, `js/app.js` | Speech in and out, screens, wiring |
 | `js/journey.js` | **Elizabeth's phone journey**: caller ID + name check, safety screening, 3 slots, confirmation loop, structured clinic request (no transport data), ride, reminders, delay, support programmes, refill check, home-care application |
 | `js/link.js` | Live link between app and dashboard (BroadcastChannel + localStorage mailbox; no server) |
-| `dashboard.html`, `js/dashboard.js`, `css/dashboard.css` | **Pulse for practices**: requests, 1-click approval, calendar, arrivals/ETA, consented record, prescriptions, clinical updates, demand chart (simulated) |
+| `dashboard.html`, `js/dashboard.js`, `css/dashboard.css` | **Pulse Doctor's Dashboard**: requests, 1-click approval, calendar, arrivals/ETA, consented record, prescriptions, clinical updates, demand chart (simulated) |
 
 **Tested (30 Nov 2026):**
 - **38 automated logic checks pass.** They cover the name + caretaker identity check, emergency words never being booked, the misheard day never being booked without confirmation, no transport data in clinic requests, the 60 ÷ 2 = 30 → day-27 refill call, dual consent (Elizabeth alone cannot submit before Anna), the ePA blocked without consent, and no dose-change action existing.
