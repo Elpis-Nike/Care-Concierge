@@ -29,14 +29,14 @@
         plans.push(CC.brain.planForEvent({ type: 'needs_transport', appt: a }, w));
       }
 
-      // 3. Evening reminder the day before (18:00).
-      if (until <= 24 * CC.HOUR && hour >= 18 && !w.fired['rem:' + a.id]) {
+      // 3. Evening reminder the day before (18:00) – only if Elizabeth did not say "no reminders".
+      if (until <= 24 * CC.HOUR && hour >= 18 && !w.fired['rem:' + a.id] && a.reminderPref !== false) {
         w.fired['rem:' + a.id] = true;
         var tr = w.transports.filter(function (t) { return t.id === a.transportId && t.status === 'booked'; })[0];
         plans.push({
           id: CC.uid('plan'), title: 'Reminder for ' + a.title,
-          steps: [{ action: 'remind', tool: 'say_reminder', label: 'Evening reminder', why: 'Reminder the evening before, as Margaret asked.',
-            args: { text: 'Good evening Margaret. Tomorrow at ' + CC.fmt.time(a.time) + ' you have your ' + a.title.toLowerCase() + ' at ' + practice.name + '.' +
+          steps: [{ action: 'remind', tool: 'say_reminder', label: 'Evening reminder', why: 'Reminder the evening before, as Elizabeth asked.',
+            args: { text: 'Good evening Elizabeth. Tomorrow at ' + CC.fmt.time(a.time) + ' you have your ' + a.title.toLowerCase() + ' at ' + practice.name + '.' +
               (tr ? ' The car comes at ' + CC.fmt.time(tr.pickup) + '.' : '') + ' Please take your insurance card' + (a.referralNo ? ' and the referral' : '') + '.' +
               (a.prep ? ' Important for the ' + a.title.toLowerCase() + ': ' + a.prep : '') } }]
         });
@@ -44,13 +44,13 @@
       }
 
       // 4. Morning reminder on the day itself (07:00).
-      if (hour >= 7 && new Date(a.time).toDateString() === new Date(w.now).toDateString() && !w.fired['morn:' + a.id]) {
+      if (hour >= 7 && new Date(a.time).toDateString() === new Date(w.now).toDateString() && !w.fired['morn:' + a.id] && a.reminderPref !== false) {
         w.fired['morn:' + a.id] = true;
         var tr2 = w.transports.filter(function (t) { return t.id === a.transportId && t.status === 'booked'; })[0];
         plans.push({
           id: CC.uid('plan'), title: 'Morning reminder for ' + a.title,
           steps: [{ action: 'remind', tool: 'say_reminder', label: 'Morning reminder', why: 'Reminder on the day of the appointment.',
-            args: { text: 'Good morning Margaret. Today at ' + CC.fmt.time(a.time) + ': ' + a.title.toLowerCase() + ' at ' + practice.name + '.' +
+            args: { text: 'Good morning Elizabeth. Today at ' + CC.fmt.time(a.time) + ': ' + a.title.toLowerCase() + ' at ' + practice.name + '.' +
               (tr2 ? ' The car comes at ' + CC.fmt.time(tr2.pickup) + '.' : '') + (a.prep ? ' Remember: ' + a.prep : '') } }]
         });
       }
@@ -68,7 +68,7 @@
         w.fired['during:' + a.id] = true;
         a.done = true;
         w.epa.docs.push({ id: CC.uid('e'), date: w.now, from: CC.practices[a.practiceId].name, type: 'Practice report',
-          title: a.title, summary: a.title + ' done. ' + (a.kind === 'procedure' ? 'Results will follow in a few days.' : 'Findings discussed with Margaret; next steps in the doctor\'s letter.') });
+          title: a.title, summary: a.title + ' done. ' + (a.kind === 'procedure' ? 'Results will follow in a few days.' : 'Findings discussed with Elizabeth; next steps in the doctor\'s letter.') });
         plans.push(CC.plans.notifyStage(w, a, 'after'));
       }
     });
@@ -89,14 +89,20 @@
       plans.push(CC.plans.missedDose(w, missed));
     }
 
-    // 7. Repeat prescription when 5 or fewer tablets are left (checked at 10:00).
-    if (hour === 10) {
+    // 7. Refill check when about 3 days of tablets are left (checked at 10:00): Pulse ASKS first –
+    //    it never assumes the doses were really taken.
+    if (hour === 10 && w.consent.proactive !== false) {
       w.medPlan.forEach(function (m) {
-        if (m.stock <= 5 && !m.rxRequested) plans.push(CC.plans.repeatPrescription(w, m, 'Only ' + m.stock + ' tablets left – a new prescription takes a few days.'));
+        var left = CC.health.daysLeft(m);
+        if (left !== null && left <= 3 && !m.rxRequested && !w.fired['refill:' + m.id + ':' + (m.packStart || 0)] && !w.call) {
+          CC.journey.refillCall(m);
+        }
       });
     }
 
-    plans.forEach(function (p) { CC.agent.enqueue(p); });
+    // Proactive help switched off in the consent checklist → Pulse stays silent until asked.
+    if (w.consent.proactive === false) plans = [];
+    plans.forEach(function (p) { p.proactive = true; CC.agent.enqueue(p); });
     return plans.length;
   }
 
@@ -166,6 +172,17 @@
         if (!pr) { CC.say('No procedure is planned.'); return; }
         var eve = new Date(pr.time); eve.setDate(eve.getDate() - 1); eve.setHours(18, 0, 0, 0);
         if (eve.getTime() > w.now) CC.proactive.advance(eve.getTime() - w.now);
+      } else if (type === 'refill') {
+        // Demo: day 27 of a 60-tablet pack taken 2× a day → 6 tablets (3 days) left → Pulse calls and ASKS.
+        var m = w.medPlan.filter(function (x) { return x.packSize === 60 && x.perDay === 2; })[0];
+        if (!m || m.rxRequested) { CC.say('The refill was already requested.'); return; }
+        m.stock = m.packSize - CC.health.refillDay(m) * m.perDay;
+        CC.log({ title: 'Day ' + CC.health.refillDay(m) + ' of the ' + m.drug + ' pack (simulated)', level: 'green',
+          summary: m.packSize + ' tablets ÷ ' + m.perDay + ' a day ≈ ' + CC.health.packDays(m) + ' days → about ' + CC.health.daysLeft(m) + ' days left.',
+          why: 'Refill estimate from the prescription. Pulse still confirms with Elizabeth – it never assumes the tablets were taken.' });
+        CC.journey.refillCall(m);
+      } else if (type === 'report') {
+        CC.journey.report('Chemotherapy intensified: additional medication and more frequent monitoring. Additional care needs at home likely.', 'Dr. Lange, Klinikum Erfurt – Oncology');
       } else if (type === 'apptday') {
         // Demo: live through the next appointment (morning reminder → during → after, with contact notifications).
         var nx = w.appointments.filter(function (a) { return a.status === 'booked' && !a.done && a.time > w.now; })
