@@ -5,24 +5,24 @@
 
   CC.practices = {
     gp: {
-      id: 'gp', name: 'GP practice Dr. Yilmaz', label: 'GP', specialty: 'gp', doctors: ['Dr. Yilmaz'],
-      area: 'Bielefeld-Schildesche', distanceKm: 1.2, ai: null, channel: '116117 booking interface'
+      id: 'gp', name: 'GP practice Dr. Schneider', label: 'GP', specialty: 'gp', doctors: ['Dr. Schneider'],
+      area: 'Erfurt-Andreasvorstadt', distanceKm: 1.2, ai: null, channel: '116117 booking interface'
     },
     cardio: {
-      id: 'cardio', name: 'Herzzentrum Bielefeld-Mitte', label: 'Cardiologist', specialty: 'cardiology', doctors: ['Dr. Becker', 'Dr. Nowak'],
-      area: 'Bielefeld-Mitte', distanceKm: 6.5, ai: 'Clara (the practice\'s AI receptionist)', channel: 'Practice phone line (AI receptionist)'
+      id: 'cardio', name: 'Herzzentrum Erfurt-Mitte', label: 'Cardiologist', specialty: 'cardiology', doctors: ['Dr. Becker', 'Dr. Nowak'],
+      area: 'Erfurt-Altstadt', distanceKm: 6.5, ai: 'Clara (the practice\'s AI receptionist)', channel: 'Practice phone line (AI receptionist)'
     },
     cardio2: {
-      id: 'cardio2', name: 'Kardiologie am Siegfriedplatz', label: 'Cardiologist', specialty: 'cardiology', doctors: ['Dr. Hoffmann'],
-      area: 'Bielefeld-Schildesche', distanceKm: 3.4, ai: null, channel: '116117 booking interface'
+      id: 'cardio2', name: 'Kardiologie am Domplatz', label: 'Cardiologist', specialty: 'cardiology', doctors: ['Dr. Hoffmann'],
+      area: 'Erfurt-Andreasvorstadt', distanceKm: 3.4, ai: null, channel: '116117 booking interface'
     },
     eye: {
-      id: 'eye', name: 'Eye practice am Jahnplatz', label: 'Eye doctor', specialty: 'ophthalmology', doctors: ['Dr. Kaya'],
-      area: 'Bielefeld-Mitte', distanceKm: 5.8, ai: null, channel: '116117 booking interface'
+      id: 'eye', name: 'Eye practice am Anger', label: 'Eye doctor', specialty: 'ophthalmology', doctors: ['Dr. Kaya'],
+      area: 'Erfurt-Altstadt', distanceKm: 5.8, ai: null, channel: '116117 booking interface'
     },
     onco: {
-      id: 'onco', name: 'Oncology day clinic, Klinikum Bielefeld', label: 'Oncology clinic', specialty: 'oncology',
-      area: 'Bielefeld-Mitte', distanceKm: 7.1, ai: null, channel: 'Clinic scheduling', doctors: ['Dr. Lange']
+      id: 'onco', name: 'Klinikum Erfurt – Oncology day clinic', label: 'Oncology clinic', specialty: 'oncology',
+      area: 'Erfurt-Altstadt', distanceKm: 7.1, ai: null, channel: 'Clinic scheduling', doctors: ['Dr. Lange']
     }
   };
 
@@ -89,6 +89,7 @@
           if (world.slotsTaken[practiceId + '|' + t]) continue;
           if (hasClash(world, t)) continue;
           results.push(t);
+          if (opts.onePerDay) break; // on the phone, "Thursday" must point to exactly one slot
         }
       }
       return results;
@@ -110,13 +111,13 @@
       var transcript = null;
       if (practice.ai) {
         transcript = [
-          ['Concierge', 'Hello, this is the Care Concierge, an AI assistant calling on behalf of Margaret Weber, with her written authorisation (digital Vollmacht ' + world.vollmacht.id + '). I would like to book a cardiology appointment.'],
+          ['Concierge', 'Hello, this is the Pulse Care Concierge, an AI assistant calling on behalf of Elizabeth Krüger, with her written authorisation (digital Vollmacht ' + world.vollmacht.id + '). I would like to book a cardiology appointment.'],
           ['Clara (practice AI)', 'Hello. I am Clara, the practice\'s AI assistant. Please give me the patient\'s date of birth, insurer and referral.'],
-          ['Concierge', 'Date of birth ' + world.senior.born + ', ' + world.senior.insurer + ', referral number ' + (details.referralNo || 'n/a') + ' from Dr. Yilmaz.'],
+          ['Concierge', 'Date of birth ' + world.senior.born + ', ' + world.senior.insurer + ', referral number ' + (details.referralNo || 'n/a') + ' from Dr. Schneider.'],
           ['Clara (practice AI)', 'Thank you. Can you also send her full medication list and previous diagnoses?'],
-          ['Concierge', 'I can only share medical details with Mrs Weber\'s explicit approval. The referral states the reason for the visit. She can bring her medication plan to the appointment.'],
+          ['Concierge', 'I can only share medical details with Mrs Krüger\'s explicit approval. The referral states the reason for the visit. She can bring her medication plan to the appointment.'],
           ['Clara (practice AI)', 'Understood. I have booked ' + CC.fmt.spoken(time) + '. Please arrive 15 minutes early.'],
-          ['Concierge', 'Confirmed. Please send the confirmation to Mrs Weber by letter or SMS as well. Goodbye.']
+          ['Concierge', 'Confirmed. Please send the confirmation to Mrs Krüger by letter or SMS as well. Goodbye.']
         ];
       }
       return { appointment: appt, transcript: transcript };
@@ -139,7 +140,7 @@
       return appt;
     },
 
-    // Transport: Margaret has care level 2 and no mobility marker, so statutory insurance
+    // Transport: Elizabeth has care level 2 and no mobility marker, so statutory insurance
     // does not cover rides to routine outpatient visits (Krankentransport-Richtlinie) – it is a private ride.
     quoteTransport: function (world, appt) {
       var km = CC.practices[appt.practiceId].distanceKm;
@@ -192,13 +193,13 @@
     docs.push({
       key: 'care', title: 'Request for a higher care level (Pflegegrad review)',
       to: 'Pflegekasse (Musterkasse)', why: 'During ' + treatment + ' the need for help may rise. The care insurer must decide within 25 working days.',
-      prefilled: ['Current care level: ' + world.senior.careLevel, 'Contact person: ' + world.relative.name + ' (with Margaret\'s consent)'],
-      missing: ['Margaret\'s own description of what has become harder (I can help her record it)']
+      prefilled: ['Current care level: ' + world.senior.careLevel, 'Contact person: ' + world.relative.name + ' (with Elizabeth\'s consent)'],
+      missing: ['Elizabeth\'s own description of what has become harder (I can help her record it)']
     });
     if (/chemo|radio|cancer|onco/.test(treatment)) {
       docs.push({
         key: 'disability', title: 'Disability card application (Schwerbehindertenausweis)',
-        to: 'Versorgungsamt Bielefeld', why: 'Cancer treatment often leads to a recognised degree of disability, which brings tax and mobility relief.',
+        to: 'Versorgungsamt Erfurt', why: 'Cancer treatment often leads to a recognised degree of disability, which brings tax and mobility relief.',
         prefilled: ['Personal data', 'Treating clinic'],
         missing: ['Consent to release medical reports (red: health data)']
       });
