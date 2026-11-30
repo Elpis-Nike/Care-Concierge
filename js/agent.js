@@ -96,7 +96,7 @@
       return { data: true, summary: 'Reminder set for the evening before ' + appt.title + ' (by voice and on screen).' };
     },
     say_reminder: function (w, a) {
-      // On the landline / feature phone a reminder is a friendly phone call, not an alarm.
+      // On the landline / feature phone a reminder is a friendly phone call, not an alarm; on Pulse Home the speaker says it out loud.
       if (w.channel !== 'app' && CC.journey && !w.call) CC.journey.ring('remindAck', a.text, { category: 'Reminder call' });
       else CC.say(a.text);
       return { data: true, summary: 'Reminded Elizabeth: "' + a.text + '"' };
@@ -337,7 +337,7 @@
         steps: [
           { action: 'inform', tool: 'search_slots', label: 'Check free ' + p.label + ' appointments', why: o.why,
             args: { practiceId: p.id } },
-          { action: 'share_admin_data', tool: 'share_minimal', label: 'Limit what the practice gets to basic admin data',
+          { action: 'share_admin_data', tool: 'share_minimal', label: 'Limit what the clinic gets to basic admin data',
             why: 'Data minimisation (GDPR Art. 5): booking needs name, birth date, insurer and referral – not her medical history.' },
           { action: 'book_appointment', tool: 'book_appointment', label: 'Book the earliest suitable ' + p.label + ' slot',
             why: 'Earliest slot within Elizabeth\'s preferred hours (' + w.vollmacht.preferences.earliestHour + ':00–' + w.vollmacht.preferences.latestHour + ':00) that does not clash with other appointments.',
@@ -349,7 +349,7 @@
                 : null;
             } },
           { action: 'book_transport', tool: 'book_transport', label: 'Book a ride there and back',
-            why: 'Elizabeth has no car and walks with a rollator; the practice is ' + p.distanceKm + ' km away.',
+            why: 'Elizabeth has no car and walks with a rollator; the clinic is ' + p.distanceKm + ' km away.',
             approvalText: function (a) { return 'Book a ride with ' + a.quote.provider + ' for ' + CC.fmt.euro(a.quote.price) + ' (pick-up ' + CC.fmt.time(a.quote.pickup) + ').'; },
             args: function (ctx, world) {
               var appt = ctx.book_appointment && ctx.book_appointment.appointment;
@@ -371,7 +371,7 @@
         ],
         onDone: function (ctx) {
           var a = ctx.book_appointment && ctx.book_appointment.appointment;
-          if (!a) { CC.say('I could not find a free ' + p.label + ' appointment in the next five weeks. Shall I ask your GP to help, or try another practice?'); return; }
+          if (!a) { CC.say('I could not find a free ' + p.label + ' appointment in the next five weeks. Shall I ask your GP to help, or try another clinic?'); return; }
           var tr = ctx.book_transport;
           CC.say((o.intro || '') + 'I booked ' + (o.doctor ? o.doctor + ' (' + p.name + ')' : 'the ' + p.label.toLowerCase()) + ' on ' + CC.fmt.spoken(a.time) + '. ' +
             (tr ? 'A car will pick you up at ' + CC.fmt.time(tr.pickup) + ' and bring you home. ' : '') +
