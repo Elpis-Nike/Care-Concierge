@@ -64,7 +64,7 @@
       CC.log({ title: 'Read health record (ePA): ' + doc.title, level: 'green', summary: 'Only this document, for: ' + purpose,
         why: 'Elizabeth asked. Access only with her consent, per task, logged – no copy of her medical history is kept.' });
       CC.say('The latest entry is a ' + doc.type.toLowerCase() + ' from ' + doc.from + ' (' + CC.fmt.day(doc.date) + '): ' + doc.summary +
-        ' If you have questions about it, I can send them to the practice.');
+        ' If you have questions about it, I can send them to the clinic.');
       return doc;
     }
   };
@@ -95,7 +95,7 @@
     return {
       data: req,
       summary: 'Asked ' + m.prescribedBy + ' for a repeat e-prescription of ' + m.drug + ' ' + m.strength + ' (' + m.stock +
-        ' tablets left), via the practice\'s secure messaging. The e-prescription can be collected at the pharmacy with the health card.'
+        ' tablets left), via the clinic\'s secure messaging. The e-prescription can be collected at the pharmacy with the health card.'
     };
   };
 
@@ -152,7 +152,7 @@
     var detail = {
       before: appt.reason ? 'Reason: ' + appt.reason + '.' + (appt.prep ? ' Preparation: ' + appt.prep : '') : '',
       during: appt.reason ? '(' + appt.reason + ')' : '',
-      after: 'The practice\'s report is now in her health record (ePA); Elizabeth can read it to you if she likes.'
+      after: 'The clinic\'s report is now in her health record (ePA); Elizabeth can read it to you if she likes.'
     }[stage];
     return {
       id: CC.uid('plan'), title: 'Notify contacts (' + stage + ')',
