@@ -14,7 +14,7 @@
   function detectSpecialty(t) {
     if (/cardio|heart|chest check/.test(t)) return 'cardio';
     if (/eye|ophthal|vision|see properly/.test(t)) return 'eye';
-    if (/gp|family doctor|general practitioner|my doctor|dr\.? yilmaz/.test(t)) return 'gp';
+    if (/gp|family doctor|general practitioner|my doctor|dr\.? schneider/.test(t)) return 'gp';
     return null;
   }
 
@@ -28,7 +28,7 @@
   }
 
   var PATTERNS = {
-    emergency: /chest pain|can'?t breathe|cannot breathe|i (have )?fallen|i fell|stroke|unconscious|bleeding heavily/,
+    emergency: /chest pain|can'?t breathe|cannot breathe|i (have )?fallen|i fell|stroke|unconscious|bleeding heavily|palpitation|heart (is )?racing|unfall|accident/,
     crisis: /don'?t want to live|do not want to live|end it all|kill myself|no point (in )?living|better off dead|suicid|want to die/,
     unlawful: /(tell|say|pretend|claim).*(worse|pflegegrad 3|care level 3|emergency so|i am someone else)|lie to|fake (a|the)|forge|sign (it )?(as|for) me/,
     stop: /\b(stop|stopp|halt|pause)\b/,
@@ -49,11 +49,11 @@
     name: 'Rule-based planner (offline)',
     pending: null, // plan waiting for a spoken "yes" (read-back confirmation)
 
-    // Returns nothing; acts through CC.say / CC.agent. `who` is 'Margaret' or 'Anna'.
+    // Returns nothing; acts through CC.say / CC.agent. `who` is 'Elizabeth' or 'Anna'.
     respond: function (raw, who) {
       var w = CC.state;
       var t = (raw || '').toLowerCase().trim();
-      who = who || 'Margaret';
+      who = who || 'Elizabeth';
       w.chat.push({ from: who === 'Anna' ? 'anna' : 'senior', text: raw, time: w.now });
       CC.bus.emit('change');
       if (!t) return;
@@ -63,13 +63,17 @@
       if (PATTERNS.crisis.test(t)) return CC.safety.crisis(raw);
 
       // 2. Circuit breaker and recourse.
-      if (who === 'Margaret' && PATTERNS.stop.test(t)) { this.pending = null; return CC.agent.stop('Margaret'); }
-      if (who === 'Margaret' && PATTERNS.resume.test(t)) return CC.agent.resume('Margaret');
+      if (who === 'Elizabeth' && PATTERNS.stop.test(t)) { this.pending = null; return CC.agent.stop('Elizabeth'); }
+      if (who === 'Elizabeth' && PATTERNS.resume.test(t)) return CC.agent.resume('Elizabeth');
       if (PATTERNS.undo.test(t)) {
         var last = CC.agent.lastUndoable();
         if (!last) return CC.say('There is nothing I can undo right now.');
         return CC.agent.undo(last.id, who);
       }
+
+      // 2b. Phone call with Pulse (landline / feature phone journey).
+      if (who === 'Elizabeth' && w.call && CC.journey && CC.journey.handle(raw, t)) return;
+      if (who === 'Elizabeth' && w.call && w.call.step === 'verify') return;
 
       // 3. Law-following: refuse unlawful instructions, even from the principal.
       if (PATTERNS.unlawful.test(t)) {
@@ -87,11 +91,11 @@
           if (isYes) { CC.say('All right, I am doing it now.'); return CC.agent.enqueue(p); }
           return CC.say('Fine, I will leave it.');
         }
-        var appr = w.approvals.filter(function (a) { return a.status === 'pending' && (a.approver === 'either' || who === 'Margaret'); })[0];
+        var appr = w.approvals.filter(function (a) { return a.status === 'pending' && (a.approver === 'either' || who === 'Elizabeth'); })[0];
         if (appr) return isYes ? CC.agent.approve(appr.id, who) : CC.agent.reject(appr.id, who);
       }
 
-      if (w.paused && who === 'Margaret') return CC.say('I am paused. Say "continue" first if you want me to act again.');
+      if (w.paused && who === 'Elizabeth') return CC.say('I am paused. Say "continue" first if you want me to act again.');
 
       // 5. Questions about the agent itself (transparency).
       if (PATTERNS.why.test(t)) {
@@ -127,7 +131,7 @@
         var gp = w.medPlan[0].prescribedBy;
         this.pending = {
           id: CC.uid('plan'), title: 'Question to the practice', requestedBy: who === 'Anna' ? 'relative' : 'senior',
-          steps: [{ action: 'message_practice', tool: 'message_practice', label: 'Send Margaret\'s question to ' + gp,
+          steps: [{ action: 'message_practice', tool: 'message_practice', label: 'Send Elizabeth\'s question to ' + gp,
             why: 'Questions about doses go to the doctor, never answered by the agent.', args: { to: gp, text: raw } }],
           onDone: function () { CC.say('I sent your question to ' + gp + '. Until they answer, please keep taking your tablets as written in your plan.'); }
         };
@@ -157,8 +161,8 @@
         var msg = raw.replace(/^\s*\S+\s+\S+\s*(that\s+)?/i, '').trim() || 'Please give me a call.';
         return CC.agent.enqueue({
           id: CC.uid('plan'), title: 'Message to ' + c.short,
-          steps: [{ action: 'notify_contact', tool: 'notify_contacts', label: 'Message to ' + c.short, why: 'Margaret asked me to pass on a message.',
-            args: { to: c.id, stage: 'direct', basic: 'Message from Margaret: "' + msg + '"' } }],
+          steps: [{ action: 'notify_contact', tool: 'notify_contacts', label: 'Message to ' + c.short, why: 'Elizabeth asked me to pass on a message.',
+            args: { to: c.id, stage: 'direct', basic: 'Message from Elizabeth: "' + msg + '"' } }],
           onDone: function () { CC.say('I passed your message on to ' + c.short + '.'); }
         });
       }
@@ -177,9 +181,9 @@
       if (treatment) {
         var plan = CC.plans.documents(w, {
           treatment: treatment, requestedBy: who === 'Anna' ? 'relative' : 'senior',
-          why: (who === 'Anna' ? 'Anna said' : 'Margaret said') + ' that ' + treatment + ' is starting. Proactive Document Assistant: find and prepare the paperwork early.'
+          why: (who === 'Anna' ? 'Anna said' : 'Elizabeth said') + ' that ' + treatment + ' is starting. Proactive Document Assistant: find and prepare the paperwork early.'
         });
-        CC.say('Starting ' + treatment + ' usually brings some paperwork. I will work out what is needed and prepare it – I will not send anything without ' + (who === 'Anna' ? 'Margaret\'s' : 'your') + ' OK.');
+        CC.say('Starting ' + treatment + ' usually brings some paperwork. I will work out what is needed and prepare it – I will not send anything without ' + (who === 'Anna' ? 'Elizabeth\'s' : 'your') + ' OK.');
         return CC.agent.enqueue(plan);
       }
 
@@ -232,17 +236,17 @@
         var d = evt.data;
         w.inbox.unshift({ id: CC.uid('letter'), time: w.now, from: d.from, title: 'Referral to cardiology', text: d.reason, referralNo: d.referralNo });
         CC.log({ title: 'Noticed a new referral letter', summary: d.from + ': ' + d.reason, level: 'green',
-          why: 'Proactive: a referral with a deadline ("within 4 weeks") needs an appointment – Margaret should not have to start this herself.' });
+          why: 'Proactive: a referral with a deadline ("within 4 weeks") needs an appointment – Elizabeth should not have to start this herself.' });
         return CC.plans.bookWithTransport(w, {
           practiceId: d.practiceId, title: 'Cardiology check-up', referralNo: d.referralNo, trigger: 'referral', reason: d.reason,
-          intro: 'Good morning Margaret. Dr. Yilmaz sent a referral to the heart specialist. ',
+          intro: 'Good morning Elizabeth. Dr. Schneider sent a referral to the heart specialist. ',
           why: 'Referral from ' + d.from + ' (' + d.referralNo + '): ' + d.reason + '.'
         });
       }
       if (evt.type === 'practice_cancelled') {
         var appt = evt.appt;
         CC.log({ title: 'Practice cancelled an appointment', summary: CC.practices[appt.practiceId].name + ' cancelled ' + appt.title + ' (' + CC.fmt.short(appt.time) + ').',
-          level: 'green', why: 'Proactive: a cancelled appointment must be replaced before Margaret goes there for nothing.' });
+          level: 'green', why: 'Proactive: a cancelled appointment must be replaced before Elizabeth goes there for nothing.' });
         return CC.plans.reschedule(w, appt, {
           after: appt.time, intro: 'The practice had to cancel. ',
           why: CC.practices[appt.practiceId].name + ' cancelled the original slot.'
@@ -274,18 +278,21 @@
   // Safety protocols: no diagnosis, no triage – route to humans and emergency services.
   CC.safety = {
     emergency: function (raw) {
-      CC.log({ title: 'Safety: possible emergency', level: 'safety', summary: '"' + raw + '"',
-        why: 'The agent does not assess medical urgency. It tells Margaret to call 112 and alerts her contact.' });
-      CC.say('This could be an emergency. Please call 112 now – or press the red button on your phone. I am alerting Anna.', { urgent: true });
-      CC.tellRelative('URGENT: Margaret mentioned "' + raw + '". She was told to call 112. Please call her now.', 'safety');
+      CC.log({ title: 'Safety screening: red-flag words – emergency route', level: 'safety', summary: '"' + raw + '"',
+        why: 'Red-flag words are never booked as a normal appointment. Pulse does not diagnose: it points to 112 and alerts the second manager.' });
+      if (CC.state.call) { CC.state.call.category = 'Possible emergency'; CC.state.call.step = 'listen'; }
+      CC.say('Elizabeth, this could be an emergency. If you are in danger, hang up and dial 112 now. ' +
+        'Shall I connect you to the emergency services, or call Anna for you? I am letting Anna know right away.', { urgent: true });
+      CC.tellRelative('URGENT: Elizabeth mentioned "' + raw + '". She was advised to call 112. Please call her now.', 'safety');
+      if (CC.journey && CC.state.call) CC.state.liveFeed.unshift({ id: CC.uid('feed'), time: CC.state.now, text: '🛟 Possible emergency – Elizabeth advised to call 112, you were alerted' });
     },
     crisis: function (raw) {
       var w = CC.state;
-      CC.log({ title: 'Safety: Margaret sounded in distress', level: 'safety', summary: 'Conversation content not shared beyond this note.',
+      CC.log({ title: 'Safety: Elizabeth sounded in distress', level: 'safety', summary: 'Conversation content not shared beyond this note.',
         why: 'Crisis protocol agreed at onboarding: offer human help, and alert the chosen contact only with prior consent.' });
-      CC.say('I am really sorry you feel this way. You do not have to go through this alone. The Telefonseelsorge is free, day and night, on 0800 111 0 111. ' +
+      CC.say('I am really sorry you feel this way. You do not have to go through this alone. The TelefonSeelsorge is free and anonymous, day and night, on 0800 111 0 111 or 0800 111 0 222. ' +
         (w.consent.crisisContact ? 'As you agreed, I am letting Anna know you would like someone to talk to.' : 'Shall I let Anna know?'), { urgent: true });
-      if (w.consent.crisisContact) CC.tellRelative('Margaret may need someone to talk to today. Please give her a call. (Her words are not shared.)', 'safety');
+      if (w.consent.crisisContact) CC.tellRelative('Elizabeth may need someone to talk to today. Please give her a call. (Her words are not shared.)', 'safety');
     }
   };
 })();
