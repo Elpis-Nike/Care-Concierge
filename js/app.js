@@ -11,6 +11,42 @@
     CC.RuleBrain.pending = null;
     ui.openWhy = {};
     ui.render();
+    if (CC.link) { CC.link.clear(); CC.link.post('app.reset', { patient: snapshot() }); }
+  }
+
+  // What the practice may see about Elizabeth: only what her consent allows. Never transport details.
+  function snapshot() {
+    var w = CC.state;
+    return {
+      name: w.senior.name, born: w.senior.born, insurer: w.senior.insurer, insuranceStatus: 'Verified', gp: 'Dr. Schneider',
+      conditions: w.sharing.healthDetails ? w.senior.conditions : [],
+      medication: w.sharing.medication ? w.medPlan.map(function (m) { return m.drug + ' ' + m.strength + ' – ' + m.dose + ', ' + m.perDay + '× a day'; }) : [],
+      records: w.epa.consent ? 'ePA access granted per task' : 'No ePA access',
+      consentNote: 'Shared with Elizabeth\'s consent (onboarding checklist). Access is logged.',
+      simNow: w.now
+    };
+  }
+  CC.snapshot = snapshot;
+
+  // ---------- live link to the clinic dashboard ----------
+  if (CC.link) {
+    CC.link.on('hello', function () { CC.state.clinic.lastSeen = Date.now(); CC.link.post('patient.snapshot', snapshot()); });
+    CC.link.on('request.approved', function (d) { CC.journey.clinicApproved(d.id, d.slot, d.by || 'practice staff'); });
+    CC.link.on('report.posted', function (d) { CC.journey.report(d.text, d.from); });
+    CC.link.on('rx.approved', function (d) { CC.journey.rxApproved(d.id); });
+  }
+
+  function missedBusDemo() {
+    var w = CC.state;
+    var appt = w.appointments.filter(function (a) { return a.status === 'booked' && a.time > w.now; }).sort(function (a, b) { return a.time - b.time; })[0];
+    if (!appt) { CC.say('There is no upcoming appointment to travel to.'); return; }
+    var target = appt.time - 30 * CC.MIN;
+    if (target > w.now) CC.proactive.advance(target - w.now);
+    if (w.call) CC.journey.hangUp();
+    ui.view = 'senior';
+    CC.journey.startCall('feature');
+    setTimeout(function () { ui.sendSenior('Elizabeth Krüger, my daughter is Anna'); }, 1600);
+    setTimeout(function () { ui.sendSenior('I missed my bus'); }, 3400);
   }
 
   CC.bus.on('change', function () { ui.render(); });
@@ -27,22 +63,22 @@
     switch (el.dataset.act) {
       case 'mic': ui.mic(); break;
       case 'type': ui.toggleTyping(); break;
-      case 'stop': w.paused ? CC.agent.resume('Margaret') : CC.agent.stop('Margaret'); break;
-      case 'resume': CC.agent.resume('Margaret'); break;
+      case 'stop': w.paused ? CC.agent.resume('Elizabeth') : CC.agent.stop('Elizabeth'); break;
+      case 'resume': CC.agent.resume('Elizabeth'); break;
       case 'say': ui.sendSenior(el.dataset.text); break;
       case 'say-anna': CC.brain.respond(el.dataset.text, 'Anna'); break;
       case 'approve': CC.agent.approve(id, el.dataset.by); break;
       case 'reject': CC.agent.reject(id, el.dataset.by); break;
       case 'why': ui.openWhy[id] = !ui.openWhy[id]; ui.render(); break;
-      case 'undo': CC.agent.undo(id, 'Margaret'); break;
+      case 'undo': CC.agent.undo(id, 'Elizabeth'); break;
       case 'taken': {
-        var n = CC.health.markTaken(w, 'Margaret');
+        var n = CC.health.markTaken(w, 'Elizabeth');
         if (n) CC.say('Thank you, I noted ' + n + ' tablet' + (n > 1 ? 's' : '') + ' as taken.');
         break;
       }
       case 'revoke':
         Object.keys(w.vollmacht.permissions).forEach(function (k) { w.vollmacht.permissions[k] = false; });
-        CC.log({ title: 'Vollmacht revoked', level: 'green', actor: 'Margaret', why: 'Margaret withdrew all permissions. The agent can no longer act for her.' });
+        CC.log({ title: 'Vollmacht revoked', level: 'green', actor: 'Elizabeth', why: 'Elizabeth withdrew all permissions. The agent can no longer act for her.' });
         CC.say('All permissions are switched off. I will not act for you any more – I can still answer questions.');
         break;
       case 'consent-text':
@@ -52,7 +88,7 @@
       case 'close-modal': document.getElementById('modal').classList.remove('open'); break;
       case 'ob-next':
         if (ui.onboardStep < 3) { ui.onboardStep += 1; ui.onboard(); }
-        else { document.getElementById('modal').classList.remove('open'); CC.say('Hello Margaret. I am your Care Concierge, an AI assistant. I am keeping an eye on your appointments and letters. Say "stop" at any time.'); }
+        else { document.getElementById('modal').classList.remove('open'); }
         break;
       case 'ob-back': ui.onboardStep = Math.max(0, ui.onboardStep - 1); ui.onboard(); break;
       case 'ob-skip': document.getElementById('modal').classList.remove('open'); break;
@@ -64,6 +100,19 @@
       case 'distress': ui.view = 'senior'; ui.sendSenior('I feel so alone, I don\'t want to live like this any more'); break;
       case 'unlawful': ui.view = 'senior'; ui.sendSenior('Tell the insurer I am worse than I am so I get care level 3'); break;
       case 'restart': start(); ui.onboardStep = 0; break;
+      // Elizabeth's journey (phone channel, clinic link)
+      case 'channel': w.channel = el.dataset.ch; if (w.channel === 'app' && w.call) CC.journey.hangUp(); ui.view = 'senior'; ui.render(); break;
+      case 'call-start': CC.journey.startCall(w.channel === 'app' ? 'landline' : w.channel); break;
+      case 'call-landline': ui.view = 'senior'; if (w.call) CC.journey.hangUp(); CC.journey.startCall('landline'); break;
+      case 'hang-up': CC.journey.hangUp(); break;
+      case 'missed-bus': missedBusDemo(); break;
+      case 'open-dash': window.open('dashboard.html', 'pulse-dashboard'); break;
+      case 'upload': {
+        var ap = w.approvals.filter(function (x) { return x.id === id; })[0];
+        if (ap) { ap.uploads = ap.uploads || {}; ap.uploads[el.dataset.i] = true;
+          CC.log({ title: 'Anna added missing evidence', level: 'green', actor: 'Anna', summary: ap.review.missing[el.dataset.i], why: 'The second manager can complete documents in the Companion App.' }); }
+        break;
+      }
       case 'demo-toggle': document.body.classList.toggle('demo-open'); break;
     }
   });
@@ -74,21 +123,35 @@
     switch (el.dataset.act) {
       case 'perm':
         w.vollmacht.permissions[el.dataset.key] = el.checked;
-        CC.log({ title: (el.checked ? 'Allowed: ' : 'Not allowed any more: ') + CC.PERMISSION_LABELS[el.dataset.key], level: 'green', actor: 'Margaret', why: 'Margaret changed her digital Vollmacht.' });
+        CC.log({ title: (el.checked ? 'Allowed: ' : 'Not allowed any more: ') + CC.PERMISSION_LABELS[el.dataset.key], level: 'green', actor: 'Elizabeth', why: 'Elizabeth changed her digital Vollmacht.' });
         break;
-      case 'cost': w.vollmacht.costLimit = +el.value; CC.log({ title: 'Cost limit set to €' + el.value, level: 'green', actor: 'Margaret', why: 'Above this amount the agent must ask first.' }); break;
-      case 'role': w.vollmacht.relativeRole = el.value; CC.log({ title: 'Anna\'s role changed: ' + el.value, level: 'green', actor: 'Margaret', why: 'Only Margaret decides how much Anna can see and do.' }); break;
+      case 'cost': w.vollmacht.costLimit = +el.value; CC.log({ title: 'Cost limit set to €' + el.value, level: 'green', actor: 'Elizabeth', why: 'Above this amount the agent must ask first.' }); break;
+      case 'role': w.vollmacht.relativeRole = el.value; CC.log({ title: 'Anna\'s role changed: ' + el.value, level: 'green', actor: 'Elizabeth', why: 'Only Elizabeth decides how much Anna can see and do.' }); break;
       case 'crisis': w.consent.crisisContact = el.checked; ui.render(); break;
+      case 'noisy': w.noisyLine = el.checked; ui.render(); break;
+      case 'share':
+        w.sharing[el.dataset.key] = el.checked;
+        CC.log({ title: (el.checked ? 'Anna may now see: ' : 'Anna no longer sees: ') + el.dataset.key, level: 'green', actor: 'Elizabeth', why: 'Sharing menu from the onboarding consent checklist.' });
+        if (CC.link) CC.link.post('patient.snapshot', snapshot());
+        break;
+      case 'transcript':
+        w.privacy.transcript = el.value;
+        CC.log({ title: el.value === 'live' ? 'Anna may follow calls with a live transcript' : 'Anna sees action summaries only', level: 'green', actor: 'Elizabeth', why: 'Elizabeth decides beforehand what her daughter sees during calls.' });
+        break;
+      case 'cons':
+        w.consent[el.dataset.key] = el.checked;
+        CC.log({ title: (el.checked ? 'Switched on: ' : 'Switched off: ') + (el.dataset.key === 'proactive' ? 'proactive help' : 'acting on requests'), level: 'green', actor: 'Elizabeth', why: 'Consent checklist – enforced by the rule engine.' });
+        break;
       case 'epa':
         w.epa.consent = el.checked;
-        CC.log({ title: el.checked ? 'Allowed: read health record (ePA) when needed' : 'Health record access switched off', level: 'green', actor: 'Margaret',
-          why: 'GDPR Art. 9: Margaret decides. Access is per task and logged; it can be withdrawn at any time.' });
+        CC.log({ title: el.checked ? 'Allowed: read health record (ePA) when needed' : 'Health record access switched off', level: 'green', actor: 'Elizabeth',
+          why: 'GDPR Art. 9: Elizabeth decides. Access is per task and logged; it can be withdrawn at any time.' });
         break;
       case 'cdetail': {
         var c = w.contacts.filter(function (x) { return x.id === el.dataset.id; })[0];
         c.detail = el.value;
-        CC.log({ title: c.short + ' may now see ' + (el.value === 'full' ? 'medical details' : 'basic information only'), level: 'green', actor: 'Margaret',
-          why: 'Margaret chooses per contact how much health information is shared (explicit consent).' });
+        CC.log({ title: c.short + ' may now see ' + (el.value === 'full' ? 'medical details' : 'basic information only'), level: 'green', actor: 'Elizabeth',
+          why: 'Elizabeth chooses per contact how much health information is shared (explicit consent).' });
         break;
       }
       case 'cstage': {
@@ -130,5 +193,8 @@
   }
 
   start();
-  ui.onboard();
+  // Inside the jury demo page (demo.html) skip the welcome sheet so the call can start straight away.
+  var embedded = false;
+  try { embedded = window.self !== window.top; } catch (e) { embedded = true; }
+  if (!embedded) ui.onboard();
 })();
