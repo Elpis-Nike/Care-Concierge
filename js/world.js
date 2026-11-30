@@ -30,6 +30,7 @@
         // Registered devices: Pulse recognises these numbers (caller ID) – set up once by Anna at onboarding.
         landline: '0361 555 0142',
         featurePhone: '0170 555 0199',
+        homeDevice: 'Pulse Home · PH-0142',
         smartphone: false,
         transportPref: 'Door-to-door when unwell, otherwise tram/bus'
       },
@@ -55,11 +56,11 @@
       sharing: { appointments: true, rides: true, medication: true, healthDetails: true },
       privacy: { transcript: 'summary' }, // 'summary' = Anna sees action summaries only; 'live' = live transcript
 
-      channel: 'landline',       // 'app' | 'landline' | 'feature' – Elizabeth has no smartphone
+      channel: 'landline',       // 'home' (Pulse Home voice device) | 'app' | 'landline' | 'feature' – Elizabeth has no smartphone
       noisyLine: false,          // demo: background noise makes Pulse mishear a weekday
       call: null,                // the current phone call, if any
       liveFeed: [],              // what Anna's Companion App shows during a call
-      clinic: { requests: [], lastSeen: 0 }, // structured requests sent to the practice dashboard
+      clinic: { requests: [], lastSeen: 0 }, // structured requests sent to the clinic dashboard
 
       // The digital Vollmacht: what Elizabeth has authorised the agent to do on her behalf.
       vollmacht: {
@@ -125,7 +126,7 @@
         consent: true,
         docs: [
           { id: 'e1', date: at(-5, 11, 0), from: 'Dr. Schneider (GP)', type: 'Doctor\'s letter', title: 'Quarterly check-up',
-            summary: 'Blood pressure slightly high (145/90). Ramipril continued. If tired or short of breath during chemotherapy: rest, drink enough, keep taking prescribed medication; call the practice if it gets worse.' },
+            summary: 'Blood pressure slightly high (145/90). Ramipril continued. If tired or short of breath during chemotherapy: rest, drink enough, keep taking prescribed medication; call the clinic if it gets worse.' },
           { id: 'e2', date: at(-30, 9, 0), from: 'Klinikum Erfurt – Oncology', type: 'Treatment plan', title: 'Chemotherapy cycle plan',
             summary: 'Chemotherapy every 3 weeks at the oncology day clinic. Ondansetron against nausea. Blood count before each cycle.' }
         ],
