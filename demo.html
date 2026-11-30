@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#16324f">
+  <meta name="description" content="Pulse Care Concierge – live demo for the Digital Future Challenge #7: the senior's phone assistant and the clinic dashboard side by side. All data is fictional.">
+  <title>Pulse Care Concierge – Live Demo</title>
+  <link rel="icon" href="icons/icon-192.png">
+  <style>
+    :root { --navy: #16324f; --ink: #14181f; --ink-2: #4a5160; --bg: #e9eef4; --accent: #0f766e; --line: #dde2ea; }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; height: 100%; }
+    body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--ink); background: var(--bg); display: flex; flex-direction: column; }
+    header { background: var(--navy); color: #fff; padding: 12px 20px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 24px; }
+    header h1 { font-size: 18px; margin: 0; }
+    header p { margin: 2px 0 0; font-size: 13px; color: #c9d6e6; }
+    .steps { display: flex; gap: 8px; flex-wrap: wrap; margin-left: auto; }
+    .step { background: rgba(255,255,255,.12); border-radius: 999px; padding: 6px 12px; font-size: 13px; }
+    .step b { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: #fff; color: var(--navy); font-size: 12px; margin-right: 6px; }
+    main { flex: 1; display: grid; grid-template-columns: 460px 1fr; gap: 10px; padding: 10px; min-height: 0; }
+    .pane { display: flex; flex-direction: column; min-height: 0; }
+    .pane h2 { font-size: 13px; margin: 0 0 6px; color: var(--navy); display: flex; justify-content: space-between; }
+    .pane h2 a { color: var(--accent); font-weight: 600; }
+    iframe { flex: 1; width: 100%; border: 1px solid var(--line); border-radius: 14px; background: #fff; min-height: 600px; }
+    footer { font-size: 12px; color: var(--ink-2); padding: 0 20px 10px; }
+    .mobile { display: none; padding: 20px; }
+    .mobile a { display: block; text-align: center; background: var(--navy); color: #fff; text-decoration: none; font-weight: 700; padding: 16px; border-radius: 14px; margin-bottom: 12px; font-size: 18px; }
+    .mobile a.alt { background: #fff; color: var(--navy); border: 2px solid var(--navy); }
+    .mobile p { font-size: 15px; line-height: 1.45; }
+    @media (max-width: 1000px) { main { display: none; } .mobile { display: block; } .steps { margin-left: 0; } }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>Pulse Care Concierge – live demo</h1>
+      <p>Left: what 80-year-old Elizabeth experiences on her landline. Right: her GP practice's dashboard. Both are connected live. All data is fictional.</p>
+    </div>
+    <div class="steps" aria-label="How to try it">
+      <span class="step"><b>1</b>Left: press “📞 Call Pulse” and tap the answer chips</span>
+      <span class="step"><b>2</b>Right: “✓ Approve (1 click)”</span>
+      <span class="step"><b>3</b>Left: open the “Anna” tab (family view)</span>
+    </div>
+  </header>
+
+  <main>
+    <section class="pane" aria-label="Elizabeth's Pulse app">
+      <h2>Elizabeth (senior) <a href="index.html" target="_blank" rel="noopener">open full screen ↗</a></h2>
+      <iframe src="index.html" title="Pulse Care Concierge – Elizabeth's view" allow="microphone"></iframe>
+    </section>
+    <section class="pane" aria-label="Clinic dashboard">
+      <h2>Dr. Schneider practice (clinic dashboard) <a href="dashboard.html" target="_blank" rel="noopener">open full screen ↗</a></h2>
+      <iframe src="dashboard.html" title="Pulse for practices – clinic dashboard"></iframe>
+    </section>
+  </main>
+
+  <div class="mobile">
+    <p><b>Best viewed on a laptop</b>, where the senior's app and the clinic dashboard appear side by side and talk to each other live. On a phone, open them one at a time:</p>
+    <a href="index.html">Open Elizabeth's app</a>
+    <a class="alt" href="dashboard.html">Open the clinic dashboard</a>
+    <p>In the app, press “📞 Call Pulse” and answer with the chips. The full demo script is in the app's “Demo controls”.</p>
+  </div>
+
+  <footer>Prototype for the Digital Future Challenge #7 (Fsas Technologies use case) · WBS Care Pilots · rule-based agent, no real health data, no real phone calls.</footer>
+</body>
+</html>
