@@ -56,7 +56,7 @@
       }
     });
 
-    // 5. During / after an appointment → tell the chosen contacts; after → the practice report arrives in the ePA.
+    // 5. During / after an appointment → tell the chosen contacts; after → the clinic report arrives in the ePA.
     w.appointments.forEach(function (a) {
       if (a.status !== 'booked') return;
       if (w.now >= a.time && w.now < a.time + CC.HOUR && !w.fired['during:' + a.id]) {
@@ -67,7 +67,7 @@
         w.fired['after:' + a.id] = true;
         w.fired['during:' + a.id] = true;
         a.done = true;
-        w.epa.docs.push({ id: CC.uid('e'), date: w.now, from: CC.practices[a.practiceId].name, type: 'Practice report',
+        w.epa.docs.push({ id: CC.uid('e'), date: w.now, from: CC.practices[a.practiceId].name, type: 'Clinic report',
           title: a.title, summary: a.title + ' done. ' + (a.kind === 'procedure' ? 'Results will follow in a few days.' : 'Findings discussed with Elizabeth; next steps in the doctor\'s letter.') });
         plans.push(CC.plans.notifyStage(w, a, 'after'));
       }
