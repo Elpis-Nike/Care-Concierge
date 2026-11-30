@@ -64,13 +64,17 @@
       var w = W();
       w.channel = channel || 'landline';
       if (new Date(w.now).getHours() < 9) w.now = CC.at(w.now, 0, 9, 10); // as in the user journey: 09:10
-      var number = w.channel === 'feature' ? w.senior.featurePhone : w.senior.landline;
+      var home = w.channel === 'home';
+      var number = home ? w.senior.homeDevice : w.channel === 'feature' ? w.senior.featurePhone : w.senior.landline;
       w.call = { id: CC.uid('call'), channel: w.channel, direction: 'out', start: w.now, verified: false, attempts: 0,
         step: 'verify', category: 'Identifying caller', actions: [], transcript: [], number: number };
-      CC.log({ title: 'Incoming call recognised by caller ID', level: 'green',
+      if (home) CC.log({ title: 'Pulse Home device recognised', level: 'green',
+        summary: number + ' is paired to Elizabeth\'s profile (voice-only speaker in her home).',
+        why: 'No passwords or codes: her paired device identifies her; one personal question confirms it is really her.' });
+      else CC.log({ title: 'Incoming call recognised by caller ID', level: 'green',
         summary: 'Number ' + number + ' is registered to Elizabeth\'s profile (' + (w.channel === 'feature' ? 'feature phone' : 'landline') + ').',
         why: 'No passwords or codes: her registered number identifies her; one personal question confirms it is really her.' });
-      feed('📞 Elizabeth started a Pulse call from her ' + (w.channel === 'feature' ? 'feature phone' : 'landline') + ' · status: active conversation');
+      feed((home ? '🔘 Elizabeth pressed the button on her Pulse Home speaker' : '📞 Elizabeth started a Pulse call from her ' + (w.channel === 'feature' ? 'feature phone' : 'landline')) + ' · status: active conversation');
       CC.bus.emit('relative-message', { text: 'Elizabeth started a Pulse call (' + CC.fmt.time(w.now) + '). Live activity is in your Companion App.' });
       var hour = new Date(w.now).getHours();
       say((hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening') + ', Elizabeth. This is your Pulse Care Concierge, an AI assistant. ' +
@@ -83,7 +87,7 @@
       if (w.channel === 'app') w.channel = 'landline';
       w.call = { id: CC.uid('call'), channel: w.channel, direction: 'in', start: w.now, verified: true, attempts: 0,
         step: step, category: extra && extra.category || 'Pulse called Elizabeth', actions: [], transcript: [], data: extra || {} };
-      feed('📞 Pulse called Elizabeth: ' + (extra && extra.category || step));
+      feed((w.channel === 'home' ? '🔊 Pulse Home spoke to Elizabeth: ' : '📞 Pulse called Elizabeth: ') + (extra && extra.category || step));
       say(text);
     },
 
@@ -142,7 +146,7 @@
       if (c.step === 'homecare') return J.homecare(t), true;
       if (c.step === 'refill') return J.refillAnswer(t), true;
       if (c.step === 'remindAck' && /\b(taken|took)\b/.test(t)) { c.step = 'listen'; return false; }
-      if (c.step === 'remindAck') { c.step = 'listen'; say('You are welcome, Elizabeth. I hope everything goes smoothly today. If anything changes while you are travelling, just call me from your landline or your registered mobile phone.'); return true; }
+      if (c.step === 'remindAck') { c.step = 'listen'; say('You are welcome, Elizabeth. I hope everything goes smoothly today. If anything changes while you are travelling, just call me from your landline or your registered mobile phone' + (w.channel === 'home' ? ', or press the button on your Pulse Home speaker when you are back' : '') + '.'); return true; }
       return false;
     },
 
@@ -207,7 +211,7 @@
       say('No problem. Which day would you prefer?');
     },
 
-    // 2. Structured request to the practice – medical data only, never transport details.
+    // 2. Structured request to the clinic – medical data only, never transport details.
     sendRequest: function (slot) {
       var w = W(); var c = w.call;
       if (!act('book_appointment', { requestedBy: 'senior' }).allowed) { c.step = 'listen'; return; }
@@ -215,19 +219,19 @@
       w.clinic.requests.push(req);
       CC.link.post('request.new', req);
       c.step = 'waitClinic'; c.requestId = req.id;
-      c.actions.push('request sent to practice');
+      c.actions.push('request sent to clinic');
       CC.log({ title: 'Structured request sent to ' + CC.practices.gp.name, level: 'yellow', informed: true,
         summary: 'Patient, reason, preferred GP, insurance verified, records available (with consent), proposed slot ' + CC.fmt.short(slot) + '.',
-        why: 'Instead of a long phone call the practice gets a complete, structured request. Medical ≠ transport: no travel details are shared with the practice.' });
-      feed('Appointment request sent to Dr. Schneider\'s practice · waiting for staff confirmation');
-      say('I have sent your request to Dr. Schneider\'s practice. They usually confirm within a moment – please stay on the line.');
-      // If no clinic dashboard is open, a simulated practice confirms after a few seconds.
+        why: 'Instead of a long phone call the clinic gets a complete, structured request. Medical ≠ transport: no travel details are shared with the clinic.' });
+      feed('Appointment request sent to Dr. Schneider\'s clinic · waiting for staff confirmation');
+      say('I have sent your request to Dr. Schneider\'s clinic. They usually confirm within a moment – please stay on the line.');
+      // If no clinic dashboard is open, a simulated clinic confirms after a few seconds.
       var gen = CC.gen;
       var dashboardOpen = Date.now() - (w.clinic.lastSeen || 0) < 10000;
       setTimeout(function () {
         if (gen !== CC.gen) return;
         var r = W().clinic.requests.filter(function (x) { return x.id === req.id; })[0];
-        if (r && r.status === 'pending') J.clinicApproved(req.id, r.slot, 'simulated practice');
+        if (r && r.status === 'pending') J.clinicApproved(req.id, r.slot, 'simulated clinic');
       }, dashboardOpen ? 45000 : 3500);
     },
 
@@ -239,7 +243,7 @@
         reason: reason || 'Routine consultation', preferred: 'Dr. Schneider (GP on file)', practice: CC.practices.gp.name,
         records: w.epa.consent ? 'Available – shared with consent' : 'Not shared (no consent)',
         conditions: w.sharing.healthDetails ? w.senior.conditions.slice() : [],
-        urgency: 'Routine (no red-flag words)', channel: channel === 'feature' ? 'Feature phone' : channel === 'app' ? 'App' : 'Landline',
+        urgency: 'Routine (no red-flag words)', channel: channel === 'home' ? 'Pulse Home (voice device)' : channel === 'feature' ? 'Feature phone' : channel === 'app' ? 'App' : 'Landline',
         slot: slot
       };
     },
@@ -248,14 +252,14 @@
       var w = W();
       var r = w.clinic.requests.filter(function (x) { return x.id === reqId; })[0];
       if (!r || r.status !== 'pending') return;
-      r.status = 'approved'; r.slot = slot || r.slot; r.approvedBy = by || 'practice staff';
+      r.status = 'approved'; r.slot = slot || r.slot; r.approvedBy = by || 'clinic staff';
       var res = CC.services.bookAppointment(w, 'gp', r.slot, { title: 'GP appointment', reason: r.reason, doctor: 'Dr. Schneider', createdBy: 'Pulse (Elizabeth asked)' });
       var appt = res.appointment;
       CC.log({ title: 'Booked GP appointment with Dr. Schneider', level: 'yellow', informed: true, undo: { type: 'appointment', id: appt.id },
         summary: CC.fmt.spoken(appt.time) + ' – confirmed by ' + r.approvedBy + ' (1 click).',
-        why: 'Elizabeth chose the slot and confirmed it after the read-back; the practice approved the structured request.' });
+        why: 'Elizabeth chose the slot and confirmed it after the read-back; the clinic approved the structured request.' });
       CC.link.post('appt.booked', { id: appt.id, patient: w.senior.name, time: appt.time, title: appt.title, reqId: r.id });
-      feed('✅ Appointment confirmed: ' + slotText(appt.time) + ', Dr. Schneider practice');
+      feed('✅ Appointment confirmed: ' + slotText(appt.time) + ', Dr. Schneider\'s clinic');
       CC.tellRelative('✅ Appointment booked for Elizabeth: ' + slotText(appt.time) + ', ' + CC.practices.gp.name + '.', 'yellow', 'appointments');
       var c = w.call;
       if (!c || c.requestId !== reqId) { CC.say('Your appointment with Dr. Schneider is confirmed for ' + slotText(appt.time) + '.'); return; }
@@ -263,7 +267,7 @@
       var leave = appt.time - 45 * CC.MIN;
       c.step = 'transport';
       say('Elizabeth, your appointment with Dr. Schneider has been booked for ' + slotText(appt.time) + '. This is your usual family doctor. ' +
-        'Your insurance details have already been verified, and the practice already has the documents needed for your visit. ' +
+        'Your insurance details have already been verified, and the clinic already has the documents needed for your visit. ' +
         'You do not need to prepare or bring any paperwork – please only remember your health insurance card. ' +
         'To arrive comfortably, I recommend leaving home around ' + CC.fmt.time(leave) + '. That includes extra time in case the tram is delayed. ' +
         'Would you like to use public transport, or shall I arrange a door-to-door ride?');
@@ -280,11 +284,11 @@
         c.actions.push('ride booked');
         CC.log({ title: 'Booked a door-to-door ride', level: 'yellow', informed: true, undo: { type: 'transport', id: tr.id },
           summary: tr.provider + ', pick-up ' + CC.fmt.time(tr.pickup) + ', ' + CC.fmt.euro(tr.price) + '.',
-          why: 'Rides are within Elizabeth\'s pre-authorised permissions and cost limit. The practice is not told about the ride.' });
+          why: 'Rides are within Elizabeth\'s pre-authorised permissions and cost limit. The clinic is not told about the ride.' });
         feed('🚕 Ride booked: pick-up ' + CC.fmt.time(tr.pickup));
         CC.tellRelative('🚕 Ride booked for Elizabeth: pick-up ' + CC.fmt.time(tr.pickup) + ' at home.', 'yellow', 'rides');
         c.step = 'reminders';
-        say('I have arranged a mobility taxi. It will pick you up at your front door at ' + CC.fmt.time(tr.pickup) + ' and bring you to the practice. ' +
+        say('I have arranged a mobility taxi. It will pick you up at your front door at ' + CC.fmt.time(tr.pickup) + ' and bring you to the clinic. ' +
           'Would you like me to remind you one day before your appointment, and again on the morning of the appointment?');
         return;
       }
@@ -322,24 +326,24 @@
       c.delayAppt = appt.id; c.step = 'delayConfirm';
       feed('Conversation category: delay on the way to ' + CC.practices[appt.practiceId].name);
       say('I see you might be travelling to your appointment at ' + CC.fmt.time(appt.time) + '. The next connection arrives fifteen minutes later. ' +
-        'I can inform the practice that you may be a little late. Would you like me to do that?');
+        'I can inform the clinic that you may be a little late. Would you like me to do that?');
     },
 
     delayConfirm: function (t) {
       var w = W(); var c = w.call;
       c.step = 'listen';
-      if (!RX.yes.test(t)) { say('All right, I will not contact the practice. Travel safely, Elizabeth.'); return; }
+      if (!RX.yes.test(t)) { say('All right, I will not contact the clinic. Travel safely, Elizabeth.'); return; }
       if (!act('message_practice', { requestedBy: 'senior' }).allowed) return;
       var appt = w.appointments.filter(function (a) { return a.id === c.delayAppt; })[0];
       var eta = appt.time + 12 * CC.MIN;
       appt.eta = eta;
       CC.link.post('eta.update', { apptId: appt.id, patient: w.senior.name, time: appt.time, eta: eta, note: 'Missed connecting bus – next connection 15 min later' });
-      c.actions.push('practice informed of delay');
-      CC.log({ title: 'Informed the practice: about 12 minutes late', level: 'yellow', informed: true,
-        summary: 'New arrival estimate ' + CC.fmt.time(eta) + '.', why: 'Elizabeth agreed. The practice gets only the new arrival time – not where she is or how she travels.' });
-      feed('⚠ Delayed in transit · practice informed · expected arrival ' + CC.fmt.time(eta));
-      CC.tellRelative('⚠ Elizabeth is delayed in transit. Practice informed. Expected arrival ' + CC.fmt.time(eta) + '.', 'yellow', 'appointments');
-      say('Done. The practice knows you will arrive around ' + CC.fmt.time(eta) + '. Take your time, Elizabeth.');
+      c.actions.push('clinic informed of delay');
+      CC.log({ title: 'Informed the clinic: about 12 minutes late', level: 'yellow', informed: true,
+        summary: 'New arrival estimate ' + CC.fmt.time(eta) + '.', why: 'Elizabeth agreed. The clinic gets only the new arrival time – not where she is or how she travels.' });
+      feed('⚠ Delayed in transit · clinic informed · expected arrival ' + CC.fmt.time(eta));
+      CC.tellRelative('⚠ Elizabeth is delayed in transit. Clinic informed. Expected arrival ' + CC.fmt.time(eta) + '.', 'yellow', 'appointments');
+      say('Done. The clinic knows you will arrive around ' + CC.fmt.time(eta) + '. Take your time, Elizabeth.');
     },
 
     // 4. After the consultation: new clinical information → support programmes → home-care application
@@ -424,7 +428,7 @@
       var r = w.clinic.requests.filter(function (x) { return x.id === id; })[0];
       if (!r) return;
       r.status = 'approved';
-      CC.log({ title: 'Repeat e-prescription issued', level: 'green', summary: r.drug + ' – ready at the pharmacy with the health card.', why: 'The practice approved the request.' });
+      CC.log({ title: 'Repeat e-prescription issued', level: 'green', summary: r.drug + ' – ready at the pharmacy with the health card.', why: 'The clinic approved the request.' });
       CC.tellRelative('💊 New e-prescription for Elizabeth\'s ' + r.drug + ' is ready at the pharmacy.', 'green', 'medication');
       CC.say('Good news, Elizabeth: your new prescription for ' + r.drug + ' is ready at the pharmacy.');
     }
